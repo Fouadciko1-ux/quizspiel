@@ -59,6 +59,14 @@ jobs:
     defaults: { run: { working-directory: mobile } }
     steps:
       - uses: actions/checkout@v7
+      - name: Apple-Zugangsdaten prüfen
+        if: env.STORE
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 apple-key.py "$RUNNER_TEMP/key.p8"
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - run: npm ci
@@ -78,10 +86,8 @@ jobs:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          test -n "$TEAM" -a -n "$KEY_ID" -a -n "$ISSUER" -a -n "$P8" || { echo "Apple-Secrets fehlen (siehe mobile/STORE.md)"; exit 1; }
-          printf %s "$P8" > "$RUNNER_TEMP/key.p8"
+          for v in TEAM KEY_ID ISSUER; do export $v="$(printf %s "${!v}" | tr -d '[:space:]')"; done
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION=${{ github.run_number }} archive
           plutil -create xml1 "$RUNNER_TEMP/export.plist"
           plutil -insert method -string app-store-connect "$RUNNER_TEMP/export.plist"
