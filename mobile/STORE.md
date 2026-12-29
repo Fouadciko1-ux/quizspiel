@@ -1,0 +1,93 @@
+# Quick Duel in die Stores bringen
+
+Kein Mac nötig: GitHub baut beide Apps (Reiter **Actions → Apps**).
+
+## 1. Vorher klären
+- [ ] **Name, Anschrift, E-Mail** in `js/config.js` unter `OPERATOR` eintragen (Pflicht für Impressum und Datenschutz, steht dann öffentlich). Ohne diese Angaben bricht der Store-Bau ab.
+- [ ] **App-Name**: „Quick Duel“ muss im App Store noch frei sein. Das zeigt sich erst beim Anlegen der App.
+- [ ] **App-Kennung** `de.quickduel.app`: nach dem ersten Hochladen nicht mehr änderbar.
+- [ ] **Geheimen Supabase-Schlüssel austauschen** (Supabase → Project Settings → API Keys).
+- [ ] **Vereine erraten** ist in den Apps abgeschaltet, weil die Logos geschützte Marken sind. Mit schriftlicher Erlaubnis der Rechteinhaber: `VEREINE=1` beim Schritt `npm run sync` in `.github/workflows/apps.yml` setzen.
+
+## 2. Google Play
+1. Konto auf play.google.com/console anlegen (einmalig 25 US-Dollar, Ausweisprüfung).
+2. Neue private Konten müssen erst einen geschlossenen Test machen: mindestens 12 Personen, 14 Tage am Stück angemeldet. Am besten früh Freunde fragen.
+3. Upload-Schlüssel erzeugen und gut aufbewahren:
+   `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
+4. Auf GitHub unter Settings → Secrets and variables → Actions anlegen: `ANDROID_KEYSTORE_BASE64` (Inhalt von `base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`).
+5. Actions → Apps → Run workflow, Haken bei „Store-Fassungen“. Danach `android-playstore-aab` herunterladen und in der Play Console hochladen.
+
+## 3. App Store
+1. Apple Developer Program auf developer.apple.com (99 US-Dollar im Jahr).
+2. Unter Certificates, Identifiers & Profiles → Identifiers die Kennung `de.quickduel.app` anlegen, dann auf appstoreconnect.apple.com eine neue App damit.
+3. App Store Connect → Users and Access → Integrations: API-Schlüssel mit Rolle **Admin** erstellen.
+4. Auf GitHub als Secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Text der .p8-Datei).
+5. Workflow wie oben starten. Die Fassung erscheint nach einigen Minuten in TestFlight und lässt sich dort zuerst auf dem eigenen iPhone testen.
+
+Schlüssel und Passwörter nie in das Repository legen, es ist öffentlich.
+
+## 4. Texte
+**Name:** Quick Duel (falls vergeben: Quick Duel: Quiz-Duell)
+**Untertitel (App Store, max. 30):** Flaggen, Tiere, Gedächtnis
+**Kurzbeschreibung (Play, max. 80):** Schnelle Quiz-Duelle: Flaggen, Hauptstädte, Tiere und Gedächtnis.
+**Suchwörter (App Store, max. 100):** `flaggen,hauptstädte,tiere,quiz,länder,geografie,erdkunde,memory,wissen,freunde,trivia,lernen`
+
+**Beschreibung:**
+
+> Wer ist schneller? In Quick Duel trittst du in kurzen Duellen gegen drei freche Computergegner an oder online gegen deine Freunde.
+>
+> MINISPIELE
+> • Länder erraten: 195 Flaggen aus der ganzen Welt
+> • Hauptstädte erraten: Kennst du sie wirklich alle?
+> • Tier-Quiz: echte Fotos, von bekannt bis exotisch
+> • Gedächtnis: Merke dir die Farbfolge
+> • Zufall: Lass dich überraschen
+>
+> SO GEHT'S
+> Zehn Fragen, vier Antworten, ein Gegner. Wer schneller richtig tippt, bekommt mehr Punkte. Du bestimmst, ob du 10 oder bis zu 20 Sekunden Zeit hast, und wählst Mittel, Schwer oder Extrem.
+>
+> MIT FREUNDEN
+> Duell erstellen, Code oder Link schicken, losspielen. Jeder am eigenen Handy, ohne Anmeldung.
+>
+> DAS WARTET AUF DICH
+> • Level, Avatare, Farben, Muster und Titel zum Freischalten
+> • Tagesaufgaben, Erfolge und Rekorde
+> • Alles außer Online-Duellen läuft ohne Internet
+> • Keine Werbung, keine Käufe, kein Konto
+
+**Kategorie:** Spiele → Quiz (App Store: Trivia, zweite: Lernspiele)
+**Datenschutz-Adresse:** https://quizspiel-nine.vercel.app/datenschutz.html
+**Support-Adresse:** https://quizspiel-nine.vercel.app/datenschutz.html#impressum
+**Copyright:** Jahr und Name des Betreibers
+
+**Hinweis für die Prüfer:** No login required. All content is bundled. To test online play, tap “MIT FREUND SPIELEN” → “DUELL ERSTELLEN” on one device and enter the 5-character code on a second device.
+
+## 5. Bilder (Ordner `store/`)
+| Datei | Wofür |
+|---|---|
+| `iphone-6.9/` (1290 × 2796) | App Store, iPhone |
+| `ipad-13/` (2064 × 2752) | App Store, iPad |
+| `android/` (1080 × 1920) | Play Store, Handy |
+| `play-icon-512.png`, `play-grafik-1024x500.png` | Play Store |
+
+## 6. Fragebögen
+Vorschläge passend zum Spiel. Verantwortlich für die Angaben ist, wer die App veröffentlicht.
+
+- **Werbung / In-App-Käufe:** nein.
+- **Zielgruppe (Play):** ab 13 Jahren. Wer jüngere Kinder als Zielgruppe angibt, muss die strengeren Familien-Regeln erfüllen.
+- **Altersfreigabe:** keine Gewalt, kein Glücksspiel, keine Käufe. „Nutzer können miteinander interagieren“: ja, sie sehen beim Online-Duell den Spielnamen des anderen. Kein Chat, kein Standort.
+- **App-Datenschutz (Apple):** Name, Spielstand und IP-Adresse werden für das Online-Duell nur in Echtzeit übertragen, nicht für Tracking. Die Fassung geht davon aus, dass Supabase nichts davon länger speichert als für das Duell nötig. Bitte vor dem Ausfüllen in den Supabase-Logs nachsehen, wie lange IP-Adressen bleiben. Im Zweifel angeben: „Kennungen/Andere Daten, App-Funktion, nicht mit Identität verknüpft“.
+- **Datensicherheit (Play):** Übertragung verschlüsselt: ja. Weitergabe an Dritte: nein (Supabase ist Dienstleister). Erfassung: gleiche Überlegung wie bei Apple.
+- **Verschlüsselung (Apple):** nur übliches HTTPS, steht schon in der App.
+
+## 7. Auf echten Geräten testen
+- [ ] Startbild, Ton, Vibration, Drehen des Geräts, Notch und Gestenleiste
+- [ ] Android: Zurück-Taste im Duell, im Fenster und im Hauptmenü
+- [ ] Flugmodus: Quiz gegen den Computer läuft, Online zeigt eine verständliche Meldung
+- [ ] Online-Duell iPhone gegen Android und App gegen Webseite
+- [ ] App schließen und öffnen: Spielstand ist noch da
+
+## Entwickeln
+`npm ci`, dann `npm run sync` (Node 24). Danach `android/` in Android Studio oder `ios/App/App.xcodeproj` in Xcode öffnen. Icons: `art/render.cjs`, Store-Bilder: `art/screenshots.cjs`. Neue Versionsnummer in `android/app/build.gradle` (`versionName`) und im Xcode-Projekt (`MARKETING_VERSION`).
+
+**Inhalte ändern:** Webseite und Apps müssen für Online-Duelle dieselben Fragen haben. Nach Änderungen an `js/data/` oder `js/games/tasks.js` also auch neue App-Fassungen hochladen. Bis dahin meldet das Spiel bei betroffenen Duellen „verschiedene Versionen“, statt falsch zu werten.

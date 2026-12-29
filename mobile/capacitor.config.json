@@ -1,0 +1,11 @@
+{
+  "appId": "de.quickduel.app",
+  "appName": "Quick Duel",
+  "webDir": "www",
+  "backgroundColor": "#ffd12e",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#ffd12e", "showSpinner": false },
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}

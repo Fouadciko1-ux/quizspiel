@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Quick Duel</string>
+    <string name="title_activity_main">Quick Duel</string>
+    <string name="package_name">de.quickduel.app</string>
+    <string name="custom_url_scheme">de.quickduel.app</string>
+</resources>

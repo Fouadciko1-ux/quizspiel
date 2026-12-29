@@ -2,7 +2,7 @@
 // Einzelne Teile (parallel startbar): PART=iphone:laender,memory  oder  PART=sonder  oder  PART=menue
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], URL = process.env.URL || 'http://localhost:8080/';
-const GAMES = ['laender', 'staedte', 'tiere', 'vereine', 'memory'], errors = [];
+const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'memory'], errors = [];
 const ok = (c, m) => { if (!c) { errors.push(m); console.log('FEHLER', m); } };
 
 // Bot in der Seite: tippt echte Zeigerereignisse

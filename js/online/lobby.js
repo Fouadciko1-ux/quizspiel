@@ -7,7 +7,9 @@
 //   play   { id, ready, at, log, prog, left }  Stand im laufenden Duell (siehe friend.js)
 // Auf der eigenen Webseite treffen sich Geräte über einen Code (net.js), auf claude.ai über die Seite selbst.
 // Alles, was von anderen kommt, wird vor der Verwendung geprüft.
-import { gameById, diffById, SECONDS } from '../games/catalog.js';
+import { ALL_GAMES, gameById, diffById, SECONDS } from '../games/catalog.js';
+import { createTasks } from '../games/tasks.js';
+import { hashString } from '../core/rng.js';
 import { AVATARS } from '../core/progress.js';
 import { openRoom, newCode, cleanCode, configured } from './net.js';
 
@@ -20,6 +22,9 @@ export function cleanSetup(s) {
   return { gameId: s.gameId, difficulty: s.difficulty, seed: s.seed, seconds: Math.min(SECONDS.max, Math.max(SECONDS.min, Math.round(s.seconds) || SECONDS.start)),
     avoid: Array.isArray(s.avoid) ? s.avoid.filter(x => typeof x === 'string' && x.length < 40).slice(-AVOID_MAX) : [] };
 }
+// App und Webseite können verschieden alt sein. Der Gastgeber schickt eine Prüfzahl seiner Aufgaben mit;
+// kommt beim Gast etwas anderes heraus, startet das Duell gar nicht erst.
+export const checkOf = s => hashString(JSON.stringify(createTasks(s.gameId, s.difficulty, s.seed, s.avoid, s.seconds)));
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
 
 export class Lobby {
@@ -72,7 +77,7 @@ export class Lobby {
   offers() {
     return this.others().flatMap(p => {
       const o = p.presence.open, setup = o && isId(o.id) && !o.with && cleanSetup(o.setup);
-      return setup ? [{ ...this.info(p), id: o.id, re: isId(o.re) ? o.re : null, setup }] : [];
+      return setup ? [{ ...this.info(p), id: o.id, re: isId(o.re) ? o.re : null, setup, check: o.check }] : [];
     });
   }
   #set(open, join) { clearTimeout(this.#joinTimer); this.mine = { open, join }; this.push({ open, join }); this.onChange(); }
@@ -80,8 +85,10 @@ export class Lobby {
   async host(setup, re = null) {
     // Ist der Freund noch im Raum, geht es dort weiter, sonst gibt es einen neuen Code
     if (this.codes && !(this.#room && this.others().length) && !(await this.#enter(newCode()))) return;
-    this.#set({ id: newId(), setup: cleanSetup(setup), re, with: null }, null); this.#tick(); }
+    setup = cleanSetup(setup);
+    this.#set({ id: newId(), setup, check: checkOf(setup), re, with: null }, null); this.#tick(); }
   join(offer) {
+    if (offer.check !== undefined && offer.check !== checkOf(offer.setup)) return this.#fail('Ihr habt verschiedene Versionen von Quick Duel. Bitte aktualisiert beide das Spiel.');
     this.#set(null, { to: offer.peer, id: offer.id, setup: offer.setup });
     this.#joinTimer = setTimeout(() => this.#fail('Keine Antwort. Versuch es noch einmal.'), JOIN_WAIT);
     this.#tick();
@@ -90,7 +97,9 @@ export class Lobby {
   #fail(text) { this.leave(); this.onChange(); this.onNote(text); }
   #start(match) { clearTimeout(this.#joinTimer); this.active = match.id; this.onMatch(match); }
   #tick() {
-    if (this.seeking) { const o = this.offers()[0]; if (o) { clearTimeout(this.#seekTimer); this.seeking = null; return this.join(o); } }
+    if (this.seeking) { const o = this.offers()[0]; if (o) { clearTimeout(this.#seekTimer); this.seeking = null; return this.join(o); }
+      const missing = this.others().map(p => p.presence.open?.setup?.gameId).find(id => ALL_GAMES.some(g => g.id === id) && !gameById(id));
+      if (missing) return this.#fail(`„${ALL_GAMES.find(g => g.id === missing).name}“ gibt es in der App nicht. Bitte deinen Freund, ein anderes Minispiel zu wählen.`); }
     const { open, join } = this.mine, me = this.#me;
     if (open && !open.with && me) {
       const guest = this.others().find(p => p.presence.join?.to === me && p.presence.join.id === open.id);

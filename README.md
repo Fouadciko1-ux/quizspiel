@@ -9,6 +9,7 @@ Arcade-Handyspiel (Web-App, ohne Build-Schritt). Start: `npm start`, dann http:/
 - `js/opponents/ai.js` Computergegner, Werte in `SKILL`
 - `js/duel.js` Ablauf eines Duells
 - `js/core/` Zufall, Uhr, Wertung, Fortschritt, Speichern, Ton (ohne Oberfläche)
+- `mobile/` iPhone- und Android-App (Capacitor), Anleitung für die Stores: `mobile/STORE.md`
 - `js/main.js`, `js/ui/`, `css/` Menüs, Zeichnungen, Effekte
 
 ## Daten pflegen

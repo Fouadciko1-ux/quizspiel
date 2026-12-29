@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Quick Duel – Datenschutz und Impressum</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd12e">
+<link rel="stylesheet" href="css/style.css">
+<style>
+html,body{height:auto;overflow:auto}body{user-select:text;-webkit-user-select:text}
+main{max-width:720px;margin:auto;padding:calc(18px + var(--pt)) var(--pr) calc(32px + var(--pb)) var(--pl);overflow-wrap:break-word}
+h1{font-size:34px;margin:22px 0 12px}h2{font-size:23px;margin:26px 0 8px}p,ul{margin:0 0 10px}ul{list-style:disc;padding-left:22px}a{color:var(--blue)}a.btn{color:inherit;width:auto;display:inline-flex}
+</style>
+</head>
+<body>
+<main>
+<a class="btn small" href="./">Zurück zum Spiel</a>
+<h1>Datenschutz</h1>
+<p>Quick Duel kommt ohne Konto, ohne Werbung und ohne Tracking aus. Diese Erklärung gilt für die Webseite und die Apps für iPhone, iPad und Android.</p>
+<h2>Verantwortlich</h2>
+<p data-operator></p>
+<h2>Spielstand auf deinem Gerät</h2>
+<p>Dein selbst gewählter Spielname, Avatar, Einstellungen, Punkte, Rekorde und Erfolge werden nur auf deinem Gerät gespeichert (lokaler Speicher). Wir haben darauf keinen Zugriff. Unter „Einstellungen“ → „Spielstand löschen“ entfernst du Fortschritt, Name und Rekorde. Löschst du die App oder die Webseitendaten im Browser, ist alles weg. Je nach Einstellung deines Geräts kann dessen Sicherung (iCloud oder Google) die App-Daten mitsichern.</p>
+<h2>Duelle mit Freunden</h2>
+<p>Nur wenn du „Mit Freund spielen“ benutzt, verbindet sich das Spiel mit dem Dienst Supabase (Supabase, Inc., USA). Dabei werden übertragen:</p>
+<ul><li>dein Spielname und dein Avatar,</li><li>der Code des Duells, das gewählte Minispiel, dabei zuletzt gesehene Aufgaben, deine Antworten und Antwortzeiten,</li><li>technisch bedingt deine IP-Adresse und Angaben zu Gerät und Browser.</li></ul>
+<p>Die Spieldaten werden nur an Geräte mit demselben Code weitergeleitet und von uns nicht gespeichert. Supabase kann Verbindungsdaten wie die IP-Adresse für kurze Zeit in Protokollen festhalten, um den Dienst sicher zu betreiben. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO: Ohne diese Daten ist das Duell nicht möglich. Verarbeitungen in den USA können nicht ausgeschlossen werden. Mehr dazu: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a>.</p>
+<p>Benutze als Spielnamen am besten nicht deinen vollen Namen.</p>
+<h2>Besuch der Webseite</h2>
+<p>Die Webseite liegt bei Vercel (Vercel Inc., USA). Beim Aufruf verarbeitet Vercel deine IP-Adresse, Zeitpunkt, aufgerufene Datei und Browserangaben, um die Seite auszuliefern und Angriffe abzuwehren (Art. 6 Abs. 1 Buchst. f DSGVO, berechtigtes Interesse an einem sicheren Betrieb). Mehr dazu: <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener">vercel.com/legal/privacy-policy</a>. Die Apps bringen alle Inhalte mit und brauchen die Webseite zum Spielen nicht.</p>
+<h2>Einladungen teilen</h2>
+<p>Tippst du auf „Link schicken“, öffnet sich das Teilen-Menü deines Geräts. Du entscheidest, an wen der Link geht. Auf deine Kontakte greift Quick Duel nicht zu.</p>
+<h2>Was wir nicht tun</h2>
+<p>Keine Werbung, keine Analyse-Dienste, keine Cookies, kein Verkauf von Daten, kein Zugriff auf Standort, Kamera, Mikrofon, Fotos oder Kontakte.</p>
+<h2>Deine Rechte</h2>
+<p>Du kannst Auskunft, Berichtigung, Löschung, Einschränkung und Übertragung deiner Daten verlangen und einer Verarbeitung widersprechen (Art. 15 bis 21 DSGVO). Schreib uns dafür an die oben genannte Adresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+<p>Stand: Dezember 2026</p>
+<h1 id="impressum">Impressum</h1>
+<p>Angaben nach § 5 DDG</p>
+<p data-operator></p>
+</main>
+<script type="module">
+import { OPERATOR as o } from './js/config.js';
+const lines = o.name && o.mail ? [o.name, o.street, o.city, o.country, 'E-Mail: ' + o.mail] : ['Name und Anschrift werden vor der Veröffentlichung in den App-Stores ergänzt.'];
+for (const p of document.querySelectorAll('[data-operator]')) p.replaceChildren(...lines.filter(Boolean).flatMap(t => [document.createTextNode(t), document.createElement('br')]));
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 // Zwei Geräte gegeneinander. Der Treffpunkt der Seite ist über BroadcastChannel nachgebaut (nur Anwesenheit, 90 ms Verzögerung).
-// Teil wählen: PART=duell|memory|revanche|abbruch|sonder   Aufruf: node tests/online.cjs bilderordner
+// Teil wählen: PART=duell|memory|revanche|abbruch|sonder|versionen (nur mit NET=1)   Aufruf: node tests/online.cjs bilderordner
+const fs = require('node:fs');
 const { chromium, devices } = require('playwright'), assert = require('assert');
 const DIR = process.argv[2] ?? '.', PART = process.env.PART ?? 'duell';
 function fakeRoom() {
@@ -38,11 +39,12 @@ function realtime(ws, page) {
 (async () => {
   const b = await chromium.launch(LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}), ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1 });
   const errors = [];
-  const open = async (name, room = true) => {
+  const config = (online, hidden = '') => fs.readFileSync(__dirname + '/../js/config.js', 'utf8').replace(/ONLINE = \{.*\};/, () => `ONLINE = ${online};`).replace('HIDDEN = []', `HIDDEN = [${hidden}]`);
+  const open = async (name, room = true, hidden = '') => {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
-    if (!room) await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: '', key: '', site: '' };" }));
+    if (!room) await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: config("{ url: '', key: '', site: '' }") }));
     if (room && LIVE) p.on('websocket', ws => ws.on('socketerror', e => console.log(name, 'socket:', e)));
-    else if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: 'https://test.supabase.co', key: 'k', site: '' };" })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
+    else if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: config("{ url: 'https://test.supabase.co', key: 'k', site: '' }", hidden) })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
     else if (room) await p.addInitScript(fakeRoom);
     await p.goto('http://localhost:8080/#online'); await p.waitForSelector('.online'); if (room) await p.fill('#name', name); return p;
   };
@@ -64,7 +66,18 @@ function realtime(ws, page) {
   const result = p => p.waitForSelector('.result', { timeout: 40000 }).then(() => p.waitForTimeout(1600)).then(() => p.evaluate(() => ({ head: document.querySelector('h1').textContent, pts: [...document.querySelectorAll('.duelist strong')].map(e => e.textContent), names: [...document.querySelectorAll('.duelist b')].map(e => e.textContent) })));
   const mirrored = (a, b) => { assert.deepEqual(a.pts, [...b.pts].reverse(), 'gleiche Punkte auf beiden Geräten'); assert.deepEqual(a.names, [...b.names].reverse()); };
 
-  if (PART === 'sonder' && NET) {
+  // Webseite gegen App: In der App fehlt ein Minispiel, oder die Inhalte sind verschieden alt
+  if (PART === 'versionen') {
+    const A = await open('Mia'), B = await open('Tom', true, "'vereine'");
+    assert.equal(await B.locator('[data-pick=vereine]').count(), 0); assert.equal(await A.locator('[data-pick=vereine]').count(), 1);
+    await host(A, 'vereine'); await enter(B, await code(A)); await B.waitForSelector('.sheet'); assert.match(await text(B, '.sheet'), /Vereine erraten“ gibt es in der App nicht/); await B.tap('.sheet button'); await A.tap('[data-act=unhost]');
+    await pair(A, B, 'tiere'); console.log('App gegen Webseite läuft'); for (const p of [A, B]) await p.close();
+    await ctx.route('**/js/data/countries.js', async r => { const f = await r.fetch(); r.fulfill({ response: f, body: (await f.text()).replaceAll('Deutschland', 'Germany') }); });
+    const N = await open('Neu'); await ctx.unroute('**/js/data/countries.js'); const O = await open('Alt');
+    // Der Startwert steht fest, damit Deutschland sicher vorkommt
+    await N.evaluate(async () => { const t = await import('/js/games/tasks.js'); let k = 0; while (!JSON.stringify(t.createTasks('laender', 'medium', k)).includes('Germany')) k++; Math.random = () => (k + .5) / 4294967296; });
+    await host(N, 'laender'); await enter(O, await code(N)); await O.waitForSelector('.sheet'); assert.match(await text(O, '.sheet'), /verschiedene Versionen/); assert.equal(await O.locator('.duel').count(), 0); await shot(O, 'version');
+  } else if (PART === 'sonder' && NET) {
     const off = await open('X', false); assert.match(await text(off, '.empty h2'), /eingerichtet/); await off.close();
     const A = await open('Mia'), B = await open('Tom'); await shot(A, 'code-eingabe');
     await enter(B, 'x1'); await B.waitForSelector('.sheet'); assert.match(await text(B, '.sheet h2'), /5 Zeichen/); await B.tap('.sheet button');
@@ -75,7 +88,7 @@ function realtime(ws, page) {
     await B.evaluate(c => { location.hash = 'duell-' + c; }, c); await Promise.all([A, B].map(p => p.waitForSelector('.duel'))); await B.tap('#btn-pause'); await B.tap('[data-p=quit]'); await A.waitForSelector('.sheet'); await A.tap('.sheet button');
     // Nach dem Weggehen ist der Code ungültig
     await host(A, 'laender'); const d = await code(A); await A.tap('[data-act=unhost]'); await A.waitForSelector('#code'); await A.waitForTimeout(2200);
-    const C = await ctx.newPage(); C.on('pageerror', e => errors.push('C: ' + e)); await C.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: 'https://test.supabase.co', key: 'k', site: '' };" })); await C.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, C));
+    const C = await ctx.newPage(); C.on('pageerror', e => errors.push('C: ' + e)); await C.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: config("{ url: 'https://test.supabase.co', key: 'k', site: '' }") })); await C.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, C));
     await C.goto('http://localhost:8080/#duell-' + d); await C.waitForSelector('.sheet', { timeout: 20000 }); await C.tap('.sheet button');
     // Frisch geöffneter Link
     await host(A, 'laender'); await C.goto('about:blank'); await C.goto('http://localhost:8080/#duell-' + await code(A)); await Promise.all([A, C].map(p => p.waitForSelector('.duel')));

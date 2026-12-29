@@ -175,3 +175,11 @@ test('Online-Duell zählt für Freundes-Erfolge, nicht als Sieg gegen Omega', as
   const s = P.applyMatch(P.newState(), { gameId: 'laender', difficulty: 'hard', outcome: 'win', me: side, opp: side, online: true }).state;
   assert.deepEqual([s.friendGames, s.friendWins, s.hardWins, s.wins, Object.keys(s.adapt).length], [1, 1, 0, 1, 0]);
 });
+test('Ausgeblendete Spiele: heute keine, Webseite zeigt alle fünf', async () => {
+  const { HIDDEN } = await import('../js/config.js'), { ALL_GAMES } = await import('../js/games/catalog.js');
+  assert.deepEqual(HIDDEN, []); assert.equal(ALL_GAMES.length, 5);
+});
+test('Prüfzahl: gleich bei gleichem Duell, anders bei anderem Startwert', async () => {
+  const { checkOf, cleanSetup } = await import('../js/online/lobby.js');
+  for (const g of GAMES) { const s = seed => cleanSetup({ gameId: g.id, difficulty: 'hard', seed, seconds: 12, avoid: [] }); assert.equal(checkOf(s(5)), checkOf(s(5))); assert.notEqual(checkOf(s(5)), checkOf(s(6))); }
+});

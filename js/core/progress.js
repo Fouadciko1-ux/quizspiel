@@ -128,7 +128,7 @@ export const ACHIEVEMENTS = [
   ['daily10', 'Fleißig', 'Schaffe 10 Tagesaufgaben', 10, s => s.dailyDone, 100],
   ['daily100', 'Jeden Tag dabei', 'Schaffe 100 Tagesaufgaben', 100, s => s.dailyDone, 600],
   ['days7', 'Eine Woche Feuer', 'Spiele 7 Tage in Folge', 7, s => s.dayStreak, 200],
-].map(([id, name, text, goal, of, xp]) => ({ id, name, text, goal, of, xp }));
+].filter(([id]) => id !== 'verein100' || gameById('vereine')).map(([id, name, text, goal, of, xp]) => ({ id, name, text, goal, of, xp }));
 
 export const isFlawless = r => r.outcome === 'win' && r.me.wrong === 0;
 export const adaptOf = (state, gameId, diff) => (state.settings.adaptive ? state.adapt[`${gameId}:${diff}`] ?? 0 : 0);

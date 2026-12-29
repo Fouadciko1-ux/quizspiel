@@ -1,6 +1,7 @@
 // Verzeichnis der Minispiele. Ein neues Spiel braucht: Eintrag hier,
 // Generator in tasks.js und (falls der Modus neu ist) Ansicht, Wertung und Gegnerverhalten.
-export const GAMES = [
+import { HIDDEN } from '../config.js';
+export const ALL_GAMES = [
   { id: 'laender', mode: 'quiz', name: 'Länder erraten', icon: 'flag', color: '#1f55ff', short: 'Erkenne die Flagge',
     rule: 'Sieh dir die Flagge an und tippe auf das richtige Land.', note: '10 Flaggen aus allen 195 Staaten der Welt. Schnelle richtige Antworten geben mehr Punkte, falsche geben keine.', unit: 'Antwortzeit' },
   { id: 'staedte', mode: 'quiz', name: 'Hauptstädte erraten', icon: 'city', color: '#d64a00', short: 'Finde die Hauptstadt',
@@ -12,6 +13,7 @@ export const GAMES = [
   { id: 'memory', mode: 'memory', name: 'Gedächtnis', icon: 'brain', color: '#8a35e0', short: 'Merke die Folge',
     rule: 'Merke dir, welche Farben aufleuchten. Tippe sie in derselben Reihenfolge an.', note: '4 Runden mit immer längeren Folgen. Schnelles Nachtippen gibt Extrapunkte.', unit: 'Zeit pro Feld' },
 ];
+export const GAMES = ALL_GAMES.filter(g => !HIDDEN.includes(g.id));
 export const gameById = id => GAMES.find(g => g.id === id);
 // Zufall ist kein eigenes Spiel: Erst beim Start wird eines der anderen gezogen.
 export const RANDOM = { id: 'zufall', name: 'Zufall', icon: 'dice', color: '#1b1642',
