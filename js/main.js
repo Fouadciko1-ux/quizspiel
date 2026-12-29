@@ -54,6 +54,7 @@ const SCREENS = {
         <nav class="menu"><button class="btn" data-go="minispiele">${icon('grid')}MINISPIELE</button><button class="btn" data-go="profil">${icon('user')}MEIN PROFIL</button>
           <button class="btn" data-go="rangliste">${icon('trophy')}RANGLISTE</button><button class="btn" data-go="einstellungen">${icon('gear')}EINSTELLUNGEN</button></nav>
         <button class="daily-link" data-act="daily"><span>Tagesaufgaben</span><span class="ticks">${daily.map(t => `<i class="${t.done ? 'on' : ''}">${t.done ? icon('check') : ''}</i>`).join('')}</span><b>${done}/3</b></button>
+        <p class="legal"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="datenschutz.html#cookies">Cookies</a></p>
       </div></div>`;
   },
   spielen() {
@@ -120,7 +121,7 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', 'Vibration', 'Kurzes Brummen bei Treffern und Fehlern') : ''}
       ${sw('adaptive', 'Gegner passt sich an', 'Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer')}
       <claude-share hidden class="row share"><b>Spiel teilen</b></claude-share>
-      <button class="btn danger" data-act="reset">Spielstand löschen</button><button class="btn" data-act="credits">Bildnachweise</button><a class="btn" href="datenschutz.html">Datenschutz und Impressum</a><p class="hint">Quick Duel 2.0. Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.</p></div></div>`;
+      <button class="btn danger" data-act="reset">Spielstand löschen</button><button class="btn" data-act="credits">Bildnachweise</button><a class="btn" href="impressum.html">Impressum</a><a class="btn" href="datenschutz.html">Datenschutz und Cookies</a><a class="btn" href="nutzung.html">Nutzungsregeln</a><p class="hint">Quick Duel 2.0. Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.</p></div></div>`;
   },
 };
 const TABS = {

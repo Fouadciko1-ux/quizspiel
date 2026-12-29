@@ -3,7 +3,7 @@
 Kein Mac nötig: GitHub baut beide Apps (Reiter **Actions → Apps**).
 
 ## 1. Vorher klären
-- [ ] **Name, Anschrift, E-Mail** in `js/config.js` unter `OPERATOR` eintragen (Pflicht für Impressum und Datenschutz, steht dann öffentlich). Ohne diese Angaben bricht der Store-Bau ab.
+- [ ] **Postleitzahl und Ort** in `js/config.js` unter `OPERATOR` bei `city` eintragen (Name, Straße und E-Mail stehen schon da). Ohne diese Angaben bricht der Store-Bau ab.
 - [ ] **App-Name**: „Quick Duel“ muss im App Store noch frei sein. Das zeigt sich erst beim Anlegen der App.
 - [ ] **App-Kennung** `de.quickduel.app`: nach dem ersten Hochladen nicht mehr änderbar.
 - [ ] **Geheimen Supabase-Schlüssel austauschen** (Supabase → Project Settings → API Keys).
@@ -59,7 +59,7 @@ Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade k
 
 **Kategorie:** Spiele → Quiz (App Store: Trivia, zweite: Lernspiele)
 **Datenschutz-Adresse:** https://quizspiel-nine.vercel.app/datenschutz.html
-**Support-Adresse:** https://quizspiel-nine.vercel.app/datenschutz.html#impressum
+**Support-Adresse:** https://quizspiel-nine.vercel.app/impressum.html
 **Copyright:** Jahr und Name des Betreibers
 
 **Hinweis für die Prüfer:** No login required. All content is bundled. To test online play, tap “MIT FREUND SPIELEN” → “DUELL ERSTELLEN” on one device and enter the 5-character code on a second device.
