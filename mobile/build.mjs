@@ -20,7 +20,7 @@ if (!clubs) {
   await writeFile(www('js/data/clubs.js'), 'export const CLUBS = [], SIMILAR = [];\n');
 }
 await build({ entryPoints: [fileURLToPath(new URL('src/native.js', import.meta.url))], outfile: www('js/native.js'), bundle: true, minify: true, format: 'iife', target: ['safari16', 'chrome100'], logLevel: 'warning' });
-await edit('index.html', ['<script type="module" src="js/main.js"></script>', '<script src="js/native.js"></script>\n<script type="module" src="js/main.js"></script>']);
+await edit('index.html', ['<script type="module" src="js/main.js"', '<script src="js/native.js"></script>\n<script type="module" src="js/main.js"']);
 if (!clubs) await edit('index.html', [' Fußballvereine am Logo erraten', '']);
 
 if (store) {

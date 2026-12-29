@@ -302,5 +302,6 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // aktivie
 
 setAudio(S.settings);
 render();
+try { sessionStorage.removeItem('boot'); } catch { /* egal */ }
 lobby.connect(S).then(() => lobby.codes && invited());
 connectCloud(() => S, next => { S = next; setAudio(S.settings); lobby.profile(S); if (['home', 'minispiele', 'rangliste'].includes(screen)) render(true); });

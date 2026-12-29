@@ -16,6 +16,15 @@
 <body>
 <div id="app"><div class="boot"><strong>Quick Duel</strong></div></div>
 <div id="modal"></div>
-<script type="module" src="js/main.js"></script>
+<script>
+// Fehlt eine Datei (Funkloch, Schutz des Servers), zweimal von selbst neu laden, danach einen Knopf zeigen
+function bootFailed() {
+  var n = 0; try { n = +sessionStorage.getItem('boot') || 0; sessionStorage.setItem('boot', n + 1); } catch (e) { n = 2; }
+  if (n < 2) return setTimeout(function () { location.reload(); }, 1500 + n * 2500);
+  try { sessionStorage.removeItem('boot'); } catch (e) {}
+  document.querySelector('.boot').innerHTML = '<div style="text-align:center;padding:20px"><strong>Quick Duel</strong><p style="font:700 17px/1.4 system-ui,sans-serif;margin:16px 0">Das Spiel konnte nicht geladen werden. Prüfe deine Verbindung.</p><button class="btn red" onclick="location.reload()">Nochmal versuchen</button></div>';
+}
+</script>
+<script type="module" src="js/main.js" onerror="bootFailed()"></script>
 </body>
 </html>
