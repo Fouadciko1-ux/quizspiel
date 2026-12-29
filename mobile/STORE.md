@@ -26,6 +26,8 @@ Kein Mac nötig: GitHub baut beide Apps (Reiter **Actions → Apps**).
 
 Schlüssel und Passwörter nie in das Repository legen, es ist öffentlich.
 
+Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade keinen Mac frei: einfach auf „Re-run failed jobs“ tippen.
+
 ## 4. Texte
 **Name:** Quick Duel (falls vergeben: Quick Duel: Quiz-Duell)
 **Untertitel (App Store, max. 30):** Flaggen, Tiere, Gedächtnis

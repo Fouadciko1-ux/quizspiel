@@ -65,7 +65,8 @@ jobs:
       - if: env.STORE
         run: npm run check
       - run: npm run sync
-      - run: xcodebuild -version
+      - name: Xcode 26 wählen
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: Probebau
         if: ${{ !env.STORE }}
         working-directory: mobile/ios/App
