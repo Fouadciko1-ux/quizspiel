@@ -3,7 +3,7 @@
 name: Apps
 on:
   push:
-    branches: [main]
+    branches: [ci-ios]
     paths-ignore: ['README.md', 'mobile/STORE.md', 'mobile/store/**']
   workflow_dispatch:
     inputs:
@@ -14,12 +14,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: apps-${{ inputs.store && 'store' || 'probe' }}
+  group: ci-ios-${{ inputs.store && 'store' || 'probe' }}
   cancel-in-progress: ${{ !inputs.store }}
 env:
   STORE: ${{ inputs.store && '1' || '' }}
 jobs:
   android:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: mobile } }
@@ -54,7 +55,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: android-playstore-aab, path: mobile/android/app/build/outputs/bundle/release/*.aab, retention-days: 30 }
   ios:
-    runs-on: macos-26-intel
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15, macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -65,7 +67,7 @@ jobs:
       - if: env.STORE
         run: npm run check
       - run: npm run sync
-      - run: xcodebuild -version
+      - run: ls -d /Applications/Xcode*; X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
       - name: Probebau
         if: ${{ !env.STORE }}
         working-directory: mobile/ios/App
