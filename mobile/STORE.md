@@ -3,7 +3,7 @@
 Kein Mac nötig: GitHub baut beide Apps (Reiter **Actions → Apps**).
 
 ## 1. Vorher klären
-- [ ] **Postleitzahl und Ort** in `js/config.js` unter `OPERATOR` bei `city` eintragen (Name, Straße und E-Mail stehen schon da). Ohne diese Angaben bricht der Store-Bau ab.
+- [x] **Impressum**: Name, Anschrift und E-Mail stehen in `js/config.js` unter `OPERATOR`. Bei einem Umzug dort ändern.
 - [ ] **App-Name**: „Quick Duel“ muss im App Store noch frei sein. Das zeigt sich erst beim Anlegen der App.
 - [ ] **App-Kennung** `de.quickduel.app`: nach dem ersten Hochladen nicht mehr änderbar.
 - [ ] **Geheimen Supabase-Schlüssel austauschen** (Supabase → Project Settings → API Keys).

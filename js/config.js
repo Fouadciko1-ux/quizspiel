@@ -5,4 +5,4 @@ export const ONLINE = { url: 'https://ugshkgvawpxbmfvsixpa.supabase.co', key: 's
 // Minispiele, die es in dieser Fassung nicht gibt. Die Store-Apps setzen hier 'vereine' ein (siehe mobile/).
 export const HIDDEN = [];
 // Angaben für Impressum und Datenschutz. Stehen öffentlich auf der Webseite; ohne sie baut mobile/ keine Store-Fassung.
-export const OPERATOR = { name: 'Fouad Mshko', street: 'Nadigstraße 15', city: '', country: 'Deutschland', mail: 'fouadciko@gmail.com' };
+export const OPERATOR = { name: 'Fouad Mshko', street: 'Nadigstraße 15', city: '33729 Bielefeld', country: 'Deutschland', mail: 'fouadciko@gmail.com' };
