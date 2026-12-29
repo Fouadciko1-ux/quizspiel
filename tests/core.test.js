@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, statSync, readdirSync } from 'node:fs';
+import { createTasks, QUESTIONS } from '../js/games/tasks.js';
+import { GAMES, DIFFS, RANDOM, choiceById } from '../js/games/catalog.js';
+import { planAi } from '../js/opponents/ai.js';
+import { scoreMatch, decide, quizPoints } from '../js/core/scoring.js';
+import { createRng } from '../js/core/rng.js';
+import { COUNTRIES, countryById, SAME_FLAG, LOOKALIKE } from '../js/data/countries.js';
+import { ANIMALS, CONFUSABLE } from '../js/data/animals.js';
+import { CREDITS } from '../js/data/credits.js';
+import * as P from '../js/core/progress.js';
+
+const QUIZ = GAMES.filter(g => g.mode === 'quiz'), file = p => new URL('../' + p, import.meta.url);
+const each = (fn, list = GAMES, n = 200) => { for (const g of list) for (const d of DIFFS) for (let s = 1; s <= n; s++) fn(g, d.id, s * 7919); };
+
+test('genau die gewünschten Minispiele sind da', () => {
+  assert.deepEqual(GAMES.map(g => g.id), ['laender', 'staedte', 'tiere', 'memory']); assert.equal(RANDOM.name, 'Zufall');
+  for (const old of ['blitz', 'colors', 'shapes', 'math']) assert.equal(choiceById(old), undefined);
+});
+test('Länderdaten: 195 Staaten, alles eindeutig, Flaggen vorhanden', () => {
+  assert.equal(COUNTRIES.length, 195);
+  for (const k of ['id', 'name', 'capital']) assert.equal(new Set(COUNTRIES.map(c => c[k])).size, 195, k);
+  assert.equal(readdirSync(file('flags')).length, 195);
+  for (const c of COUNTRIES) {
+    assert.ok(statSync(file(`flags/${c.id}.webp`)).size > 30, c.id); assert.ok(c.name && c.capital && c.region && [1, 2, 3].includes(c.tier), c.id);
+    assert.ok(!c.cities.includes(c.capital) && !c.cities.some(x => c.blocked.includes(x)) && !c.blocked.includes(c.capital), c.id);
+  }
+  for (const id of [...SAME_FLAG, ...LOOKALIKE].flat()) assert.ok(countryById[id], id);
+});
+test('Tierdaten: eindeutig, Foto und Bildnachweis vorhanden', () => {
+  assert.equal(new Set(ANIMALS.map(a => a.name)).size, ANIMALS.length); assert.equal(readdirSync(file('animals')).length, ANIMALS.length);
+  for (const a of ANIMALS) { assert.ok(existsSync(file(`animals/${a.id}.webp`)), a.id); assert.equal(CREDITS[a.id].length, 3); assert.ok(CREDITS[a.id].every(Boolean), a.id); }
+  assert.equal(Object.keys(CREDITS).length, ANIMALS.length);
+  for (const id of CONFUSABLE.flat()) assert.ok(ANIMALS.some(a => a.id === id), id);
+});
+test('gleiches Setup ergibt gleiche Aufgaben', () => each((g, d, s) => {
+  const avoid = COUNTRIES.slice(0, 40).map(c => c.id); assert.deepEqual(createTasks(g.id, d, s, avoid), createTasks(g.id, d, s, avoid)); }, GAMES, 40));
+test('Quizfragen: 4 verschiedene Antworten, genau eine richtig, kein Motiv doppelt', () => each((g, d, s) => {
+  const tasks = createTasks(g.id, d, s); assert.equal(tasks.length, QUESTIONS); assert.equal(new Set(tasks.map(t => t.id)).size, QUESTIONS);
+  for (const t of tasks) {
+    assert.equal(new Set(t.options).size, 4); assert.equal(t.options.filter(o => o === t.answer).length, 1); assert.ok(t.options.every(Boolean));
+    if (g.id === 'tiere') { assert.equal(ANIMALS.find(a => a.id === t.id).name, t.answer); for (const p of CONFUSABLE.filter(p => p.includes(t.id))) for (const o of p) if (o !== t.id) assert.ok(!t.options.includes(ANIMALS.find(a => a.id === o).name)); }
+    const c = countryById[t.id];
+    if (g.id === 'laender') { assert.equal(c.name, t.answer); for (const p of SAME_FLAG.filter(p => p.includes(t.id))) for (const o of p) if (o !== t.id) assert.ok(!t.options.includes(countryById[o].name)); }
+    if (g.id === 'staedte') { assert.equal(c.capital, t.answer); assert.equal(c.name, t.title); assert.ok(!t.options.some(o => c.blocked.includes(o)), t.title); }
+  }
+}, QUIZ, 1500));
+test('jedes Motiv kommt auf jeder Stufe vor, die richtige Antwort steht überall gleich oft', () => {
+  for (const g of QUIZ) for (const { id: d } of DIFFS) {
+    const seen = new Set(), pos = [0, 0, 0, 0]; let recent = [];
+    for (let s = 0; s < 1200; s++) for (const t of createTasks(g.id, d, s * 97 + 3)) { seen.add(t.id); pos[t.options.indexOf(t.answer)]++; }
+    assert.equal(seen.size, g.id === 'tiere' ? ANIMALS.length : 195, `${g.id} ${d}`); assert.ok(Math.max(...pos) / Math.min(...pos) < 1.15);
+  }
+});
+test('Wiederholungen: in vier Duellen hintereinander kein Motiv doppelt', () => each((g, d, s) => {
+  const state = P.newState(), all = [];
+  for (let k = 0; k < 4; k++) { const ids = createTasks(g.id, d, s + k, state.recent[g.id]).map(t => t.id); all.push(...ids); P.remember(state, g.id, ids); }
+  assert.equal(new Set(all).size, 40); for (let k = 0; k < 30; k++) P.remember(state, g.id, createTasks(g.id, d, s + 100 + k, state.recent[g.id]).map(t => t.id));
+  assert.ok(state.recent[g.id].length <= P.RECENT_MAX);
+}, QUIZ, 25));
+test('schwerer heißt seltener', () => { for (const g of QUIZ) {
+  const mean = d => { let n = 0; for (let s = 0; s < 200; s++) n += createTasks(g.id, d, s).reduce((a, t) => a + t.tier, 0); return n / 2000; };
+  assert.ok(mean('medium') < mean('hard') - 0.1 && mean('hard') < mean('extreme') - 0.1); } });
+test('Gedächtnis: Folgen sind lösbar', () => { for (const d of DIFFS) for (const t of createTasks('memory', d.id, 5)) assert.ok(t.seq.length >= 3 && t.seq.every((n, i) => n < t.pads && n !== t.seq[i - 1])); });
+test('Mittel, Schwer und Extrem, Bedenkzeit 10 bis 20 Sekunden', () => {
+  assert.deepEqual(DIFFS.map(d => d.id), ['medium', 'hard', 'extreme']);
+  for (const n of [10, 13, 20]) assert.ok(createTasks('laender', 'hard', 1, [], n).every(t => t.limit === n * 1000));
+  assert.deepEqual([undefined, 3, 99, 14, 'x'].map(seconds => P.reviveState({ settings: { seconds } }).settings.seconds), [10, 10, 20, 14, 10]);
+});
+test('Wertung: falsch und Zeitablauf geben 0, schneller gibt mehr', () => {
+  const t = {};
+  assert.equal(quizPoints({ ok: false, ms: 10 }), 0); assert.equal(quizPoints({ ok: true, ms: 18000 }), 200); assert.equal(quizPoints({ ok: true, ms: 0 }), 300);
+  const r = scoreMatch('quiz', [t, t, t], { me: [{ i: 0, ok: true, ms: 4000 }, { i: 1, ok: false, ms: 900 }, { i: 2, ok: true, ms: 2000 }], opp: [{ i: 0, ok: false, ms: 8000, pick: null }] });
+  assert.deepEqual(r.me, { points: 540, correct: 2, wrong: 1, bestStreak: 1, avgMs: 3000, bestMs: 2000 }); assert.equal(r.opp.points, 0); assert.equal(decide(r), 'win');
+});
+test('Computer: Angaben passen zur gewählten Antwort und zum Zeitlimit', () => each((g, d, s) => {
+  const tasks = createTasks(g.id, d, s), log = planAi(g.id, d, tasks, s); assert.equal(log.length, tasks.length);
+  if (g.mode === 'quiz') log.forEach((e, i) => { assert.equal(e.i, i); assert.ok(e.ms <= tasks[i].limit); assert.equal(e.ok, e.pick !== null && tasks[i].options[e.pick] === tasks[i].answer); });
+}));
+
+// Modell eines Durchschnittsspielers mit eigenem Tempo und Wissen
+function human(g, tasks, seed) {
+  const rng = createRng(seed + 99), n = b => b * Math.exp(rng.gauss() * 0.18);
+  if (g.id === 'memory') return tasks.map((t, i) => { const L = t.seq.length, bad = rng.chance(0.045 * (L - 2) ** 1.5); return { i, taps: bad ? 2 : L, done: !bad, ms: L * n(480) }; });
+  return tasks.map((t, i) => { const ok = rng.chance([0.92, 0.68, 0.45][t.tier - 1]); return { i, ms: Math.min(t.limit, n(ok ? 2700 : 3600)), ok }; });
+}
+test('Computer ist fair: mittlerer Gegner schlagbar, schwerer fordernd', () => {
+  for (const g of GAMES) {
+    const rate = {};
+    for (const { id: d } of DIFFS) for (const adapt of [-1, 0, 1]) {
+      let w = 0; const N = 500;
+      for (let s = 0; s < N; s++) {
+        const tasks = createTasks(g.id, d, s * 31 + 5);
+        w += decide(scoreMatch(g.mode, tasks, { me: human(g, tasks, s * 31 + 5), opp: planAi(g.id, d, tasks, s * 31 + 5, adapt) })) === 'win';
+      }
+      rate[d + adapt] = Math.round(100 * w / N);
+    }
+    console.log(g.name.padEnd(20), 'Siegquote des Durchschnittsspielers in %:', JSON.stringify(rate));
+    assert.ok(rate.medium0 > rate.hard0 && rate.hard0 > rate.extreme0);
+    assert.ok(rate.medium0 >= 35 && rate.medium0 <= 75, 'mittel');
+    assert.ok(rate.hard0 >= 4 && rate.hard0 <= 40, 'schwer'); assert.ok(rate['extreme-1'] >= 1, 'extrem bleibt möglich');
+    assert.ok(rate['hard-1'] > rate.hard1, 'Anpassung wirkt');
+  }
+});
+
+const result = (o = {}) => ({ gameId: 'laender', difficulty: 'medium', outcome: 'win', me: { points: 2000, correct: 14, wrong: 0, avgMs: 1500, bestMs: 800, bestStreak: 14 }, opp: { points: 900 }, ...o });
+
+test('Fortschritt: XP, Rekord, Erfolge, Eingabe bleibt unverändert', () => {
+  const s0 = P.newState(), copy = structuredClone(s0), r = P.applyMatch(s0, result(), new Date(2026, 5, 1));
+  assert.deepEqual(s0, copy);
+  assert.equal(r.state.wins, 1); assert.equal(r.record, true); assert.equal(r.oldBest, null);
+  assert.ok(r.achNew.some(a => a.id === 'first'));
+  assert.equal(r.state.xp, r.gains.reduce((n, g) => n + g.xp, 0));
+  const r2 = P.applyMatch(r.state, result({ outcome: 'loss', me: { ...result().me, points: 100 } }), new Date(2026, 5, 2));
+  assert.equal(r2.record, false); assert.equal(r2.state.streak, 0); assert.equal(r2.state.dayStreak, 2);
+});
+test('alte Spielstände laden weiter: Fortschritt bleibt, entfernte Spiele verschwinden', () => {
+  const old = { v: 1, epoch: 0, updatedAt: 9, name: 'Lena', xp: 900, points: 50000, wins: 12, games: 20, title: 'farbprofi', perGame: { blitz: { games: 9, wins: 5 }, memory: { games: 4, wins: 3 } },
+    best: { 'blitz:easy': { score: 1500, ms: 280 }, 'memory:easy': { score: 2100, ms: 300 } }, ach: { all5: 1, ms300: 2 }, adapt: { 'math:easy': 0.4 }, last: { game: 'colors', diff: 'easy' },
+    top: [{ game: 'math', diff: 'easy', score: 1, at: 1 }, { game: 'memory', diff: 'easy', score: 2, at: 2 }], settings: { colorHelp: true, sound: 0.2 } };
+  const s = P.reviveState(structuredClone(old));
+  assert.deepEqual([s.name, s.xp, s.points, s.wins, s.title, s.settings.sound], ['Lena', 900, 50000, 12, 'farbprofi', 0.2]);
+  assert.deepEqual(s.last, { game: 'laender', diff: 'medium' }); assert.deepEqual(s.top.map(t => t.game), ['memory']); assert.ok(!('colorHelp' in s.settings));
+  const r = P.applyMatch(s, result()); assert.equal(r.state.wins, 13); assert.equal(r.state.perGame.laender.correct, 14); assert.equal(P.reviveState({ last: { game: 'zufall' } }).last.game, 'zufall');
+  assert.ok(P.dailyStatus(s).length === 3 && P.ACHIEVEMENTS.every(a => Number.isFinite(a.of(s))));
+});
+test('Belohnungspfad: jede Freischaltung genau einmal, danach endlos Sterne', () => {
+  const keys = P.TRACK.map(t => t.kind + t.id);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(P.unlockedCount(P.LAST_TRACK_LEVEL), P.TOTAL_ITEMS);
+  assert.equal(P.nextReward(500).kind, 'star'); assert.ok(P.nextReward(500).level > 500);
+  let s = P.newState(), n = 0; while (P.levelInfo(s.xp).level < P.LAST_TRACK_LEVEL) { s = P.applyMatch(s, result({ outcome: n++ % 2 ? 'win' : 'loss' })).state; }
+  console.log(`Alle ${P.TRACK.length} Pfad-Belohnungen nach ca. ${n} Duellen (Level ${P.LAST_TRACK_LEVEL})`);
+});
+test('Tagesaufgaben: 3 pro Tag, werden nur einmal belohnt', () => {
+  const d = new Date(2026, 0, 5); let s = P.newState(), total = 0;
+  for (let i = 0; i < 30; i++) for (const g of GAMES) { const r = P.applyMatch(s, result({ gameId: g.id, difficulty: 'hard', me: { ...result().me, bestMs: 250 } }), d); total += r.dailyNew.length; s = r.state; }
+  assert.equal(total, 3); assert.ok(P.dailyStatus(s, d).every(t => t.done));
+  assert.ok(P.dailyStatus(s, new Date(2026, 0, 6)).every(t => !t.done));
+});
+test('Zusammenführen: nichts geht verloren, Zurücksetzen gewinnt', () => {
+  const a = { ...P.newState(), xp: 50, wins: 3, best: { 'memory:easy': { score: 1, ms: 300 } }, updatedAt: 2, name: 'Neu' };
+  const b = { ...P.newState(), xp: 90, wins: 1, best: { 'memory:easy': { score: 5, ms: 400 } }, updatedAt: 1, name: 'Alt' };
+  const m = P.mergeStates(a, b);
+  assert.deepEqual([m.xp, m.wins, m.name, m.best['memory:easy']], [90, 3, 'Neu', { score: 5, ms: 300 }]);
+  assert.equal(P.mergeStates(P.newState(9), b).xp, 0);
+  assert.equal(P.reviveState({ xp: 'kaputt', top: 4, avatar: 'x' }).xp, 0);
+});
+
+test('Online: Angaben vom anderen Gerät werden geprüft', async () => {
+  const { cleanName, cleanAvatar, cleanSetup } = await import('../js/online/lobby.js'), { cleanEvent } = await import('../js/online/friend.js');
+  assert.equal(/[<>&"'`]/.test(cleanName('<img src="x">&`')), false); assert.equal(cleanName(null), 'Freund'); assert.equal(cleanName('Jörg Ä.'), 'Jörg Ä.');
+  assert.equal(cleanAvatar('"><b>'), 'funke');
+  assert.equal(cleanSetup({ gameId: 'x', difficulty: 'hard', seed: 1 }), null); assert.equal(cleanSetup({ gameId: 'tiere', difficulty: 'easy', seed: 1 }), null);
+  assert.equal(cleanSetup({ gameId: 'tiere', difficulty: 'hard', seed: 1, seconds: 500 }).seconds, 20);
+  const task = { options: ['a', 'b', 'c', 'd'], answer: 'c', limit: 10000 };
+  assert.deepEqual(cleanEvent({ i: 0, ms: -5, ok: true, pick: 1 }, 0, task, 'quiz'), { i: 0, ms: 0, pick: 1, ok: false });
+  assert.equal(cleanEvent({ i: 0, ms: 5, pick: 7 }, 0, task, 'quiz'), null); assert.equal(cleanEvent({ i: 1, ms: 5, pick: 1 }, 0, task, 'quiz'), null);
+  assert.deepEqual(cleanEvent({ i: 0, ms: 99999, taps: 2, done: true }, 0, { seq: [1, 2, 3] }, 'memory'), { i: 0, taps: 2, done: false, ms: 6100 });
+});
+test('Online-Duell zählt für Freundes-Erfolge, nicht als Sieg gegen Omega', async () => {
+  const P = await import('../js/core/progress.js'), side = { points: 1000, correct: 5, wrong: 1, avgMs: 2000, bestMs: 1900 };
+  const s = P.applyMatch(P.newState(), { gameId: 'laender', difficulty: 'hard', outcome: 'win', me: side, opp: side, online: true }).state;
+  assert.deepEqual([s.friendGames, s.friendWins, s.hardWins, s.wins, Object.keys(s.adapt).length], [1, 1, 0, 1, 0]);
+});

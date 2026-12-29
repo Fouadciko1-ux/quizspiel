@@ -1,0 +1,46 @@
+# Quick Duel
+
+Arcade-Handyspiel (Web-App, ohne Build-Schritt). Start: `npm start`, dann http://localhost:8080. Es braucht einen Webserver, ein Doppelklick auf `index.html` reicht nicht.
+
+## Aufbau
+- `js/games/` Minispiele: `catalog.js` (Texte), `tasks.js` (Aufgaben aus Startwert), `views.js` (Anzeige und Eingabe; `quiz` für Länder, Hauptstädte und Tiere, `memory` für Gedächtnis)
+- `js/data/` Inhalte: `countries.js` (195 Staaten), `animals.js` (Tiere), `credits.js` (Bildnachweise)
+- `flags/`, `animals/` Bilder als WebP, Dateiname = Kennung
+- `js/opponents/ai.js` Computergegner, Werte in `SKILL`
+- `js/duel.js` Ablauf eines Duells
+- `js/core/` Zufall, Uhr, Wertung, Fortschritt, Speichern, Ton (ohne Oberfläche)
+- `js/main.js`, `js/ui/`, `css/` Menüs, Zeichnungen, Effekte
+
+## Daten pflegen
+Ändert sich eine Hauptstadt oder ein Ländername, genügt eine Zeile in `js/data/countries.js`. Städte, die teilweise richtig wären (Regierungssitz, frühere Hauptstadt), gehören in die Spalte „gesperrt“. Ein neues Tier braucht eine Zeile in `animals.js`, ein Foto in `animals/` und einen Eintrag in `credits.js`. `npm test` meldet Lücken und Doppelte.
+
+## Webseite und Online-Dienst einrichten
+1. **Vercel**: Repository importieren, Framework „Other“, kein Build-Befehl, Ausgabeordner leer lassen.
+2. **Supabase**: Projekt anlegen (Region Europa), unter Realtime → Settings muss öffentlicher Zugriff auf Kanäle erlaubt sein. Tabellen braucht es nicht.
+3. Projekt-URL und öffentlichen Schlüssel (publishable / anon) in `js/config.js` eintragen. Der geheime Schlüssel gehört nie in dieses Projekt.
+
+## Online gegen Freunde
+Wer ein Duell erstellt, bekommt einen Code aus 5 Zeichen und einen Link (`#duell-CODE`). Alle Geräte mit demselben Code sind in einem Supabase-Kanal (`js/online/net.js`). Auf claude.ai läuft die Verbindung stattdessen über die Seite selbst (nur eingeladene, angemeldete Personen). Es werden nur Spielername, Avatar und Spielstand des Duells übertragen und nichts davon gespeichert.
+
+- `js/online/lobby.js`: Angebote, Beitritt, Revanche. Benutzt nur `presence`, weil auch eingeladene Gäste das dürfen. Es wird immer der ganze Stand gesendet, verlorene Pakete schaden nicht.
+- `js/online/friend.js`: `FriendOpponent`, prüft alles, was vom anderen Gerät kommt, und erkennt Aufgeben und Verbindungsabbruch. Solche Duelle zählen nicht.
+
+Ein Duell ist durch `{ gameId, difficulty, seed, avoid, seconds }` vollständig beschrieben: Beide Geräte erzeugen daraus dieselben Aufgaben. `Duel` kennt nur ein Gegner-Objekt:
+
+| Methode | Aufgabe |
+|---|---|
+| `start({ setup, tasks, mode, clock, onEvent })` | vorbereiten |
+| `ready(bad)` | nur online: warten, bis beide alle Bilder haben; liefert fehlende |
+| `sync(round)` | nur online: warten, bis beide in der Runde sind |
+| `begin(round)` | Runde oder Frage beginnt |
+| `send(event)`, `progress(round, n)` | eigenes Ergebnis bzw. Zwischenstand melden |
+| `hurry()` | eigener Spieler ist fertig (nur Computer) |
+| `stop()` | Duell endet |
+
+`onEvent(ev)`: Quiz `{ i, ms, ok, pick }`, Gedächtnis `{ i, taps, done, ms }` und Zwischenstände `{ i, progress }`.
+
+Test mit zwei Geräten: `PART=duell node tests/online.cjs bilderordner`, weitere Teile: `memory`, `revanche`, `abbruch`, `sonder`. Mit `NET=1` davor wird die Webseiten-Fassung mit Code geprüft. Beide Verbindungen sind dort nachgebaut. `js/vendor/realtime.js` ist `@supabase/realtime-js` 2.121.0 (MIT), mit esbuild zu einer Datei gebündelt.
+
+## Tests
+- `npm test` prüft Aufgaben, Wertung, Gegnerstärke und Fortschritt
+- `node tests/e2e.cjs [Bilderordner]` spielt alle Minispiele im Browser (Playwright und laufender Server nötig)
