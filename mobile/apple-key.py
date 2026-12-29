@@ -11,7 +11,8 @@ body = re.sub(r'\s', '', body)
 try: raw = base64.b64decode(body, validate=True)
 except ValueError: raw = b''
 # PKCS#8 mit Kurve P-256: beginnt mit SEQUENCE und enthält deren Kennung
-if raw[:1] != b'\x30' or bytes.fromhex('2a8648ce3d030107') not in raw:
+whole = len(raw) > 100 and raw[0] == 0x30 and len(raw) == (raw[1] + 2 if raw[1] < 128 else raw[2] + 3 if raw[1] == 0x81 else 0)
+if not whole or bytes.fromhex('2a8648ce3d030107') not in raw:
     hint = 'leer' if not body else 'sieht nach einem Dateinamen oder einer Kennung aus' if len(body) < 60 else 'unvollständig oder verändert'
     bad.append(f'ASC_KEY_P8: kein gültiger Schlüssel ({hint}). Hinein gehört der ganze Text der .p8-Datei')
 if bad:
