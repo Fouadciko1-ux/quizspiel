@@ -3,9 +3,9 @@
 Arcade-Handyspiel (Web-App, ohne Build-Schritt). Start: `npm start`, dann http://localhost:8080. Es braucht einen Webserver, ein Doppelklick auf `index.html` reicht nicht.
 
 ## Aufbau
-- `js/games/` Minispiele: `catalog.js` (Texte), `tasks.js` (Aufgaben aus Startwert), `views.js` (Anzeige und Eingabe; `quiz` für Länder, Hauptstädte und Tiere, `memory` für Gedächtnis)
-- `js/data/` Inhalte: `countries.js` (195 Staaten), `animals.js` (Tiere), `credits.js` (Bildnachweise)
-- `flags/`, `animals/` Bilder als WebP, Dateiname = Kennung
+- `js/games/` Minispiele: `catalog.js` (Texte), `tasks.js` (Aufgaben aus Startwert), `views.js` (Anzeige und Eingabe; `quiz` für Länder, Hauptstädte, Tiere und Vereine, `memory` für Gedächtnis)
+- `js/data/` Inhalte: `countries.js` (195 Staaten), `animals.js` (Tiere), `clubs.js` (457 Fußballvereine), `credits.js` (Bildnachweise)
+- `flags/`, `animals/`, `clubs/` Bilder als WebP, Dateiname = Kennung
 - `js/opponents/ai.js` Computergegner, Werte in `SKILL`
 - `js/duel.js` Ablauf eines Duells
 - `js/core/` Zufall, Uhr, Wertung, Fortschritt, Speichern, Ton (ohne Oberfläche)
@@ -13,6 +13,8 @@ Arcade-Handyspiel (Web-App, ohne Build-Schritt). Start: `npm start`, dann http:/
 
 ## Daten pflegen
 Ändert sich eine Hauptstadt oder ein Ländername, genügt eine Zeile in `js/data/countries.js`. Städte, die teilweise richtig wären (Regierungssitz, frühere Hauptstadt), gehören in die Spalte „gesperrt“. Ein neues Tier braucht eine Zeile in `animals.js`, ein Foto in `animals/` und einen Eintrag in `credits.js`. `npm test` meldet Lücken und Doppelte.
+
+Ein neuer Verein braucht eine Zeile in `clubs.js` und ein Logo in `clubs/` (480 × 480, durchsichtig, ohne Namen, Kürzel und Jahreszahl). Die Logos sind Marken der Vereine: Vor einer Veröffentlichung in App-Stores ist deren Erlaubnis zu klären.
 
 ## Webseite und Online-Dienst einrichten
 1. **Vercel**: Repository importieren, Framework „Other“, kein Build-Befehl, Ausgabeordner leer lassen.

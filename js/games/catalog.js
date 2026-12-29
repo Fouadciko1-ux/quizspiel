@@ -7,6 +7,8 @@ export const GAMES = [
     rule: 'Du siehst ein Land mit seiner Flagge. Tippe auf die richtige Hauptstadt.', note: '10 Länder aus der ganzen Welt. Schnelle richtige Antworten geben mehr Punkte, falsche geben keine.', unit: 'Antwortzeit' },
   { id: 'tiere', mode: 'quiz', name: 'Tier-Quiz', icon: 'paw', color: '#0b8a48', short: 'Erkenne das Tier',
     rule: 'Sieh dir das Foto an und tippe auf den Namen des Tieres.', note: '10 Tiere, von bekannt bis exotisch. Je höher die Stufe, desto seltener die Tiere.', unit: 'Antwortzeit' },
+  { id: 'vereine', mode: 'quiz', name: 'Vereine erraten', icon: 'crest', color: '#c2185b', short: 'Erkenne das Vereinslogo',
+    rule: 'Sieh dir das Vereinslogo an und tippe auf den richtigen Verein.', note: '10 Logos aus der ganzen Welt, ohne Namen und Kürzel. Mittel: bekannte Vereine. Schwer: auch zweite Ligen. Extrem: Experten.', unit: 'Antwortzeit' },
   { id: 'memory', mode: 'memory', name: 'Gedächtnis', icon: 'brain', color: '#8a35e0', short: 'Merke die Folge',
     rule: 'Merke dir, welche Farben aufleuchten. Tippe sie in derselben Reihenfolge an.', note: '4 Runden mit immer längeren Folgen. Schnelles Nachtippen gibt Extrapunkte.', unit: 'Zeit pro Feld' },
 ];

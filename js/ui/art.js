@@ -92,6 +92,7 @@ const I = {
   lock: '<path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.800"/><rect x="4" y="10.500" width="16" height="11" rx="3" fill="currentColor"/>',
   check: '<path d="M4 13l5.500 5.500L20 6.500" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
   star: '<path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="currentColor"/>',
+  crest: '<path d="M12 1.500l9.500 3v8c0 5-4 8.300-9.500 10.500C6.500 20.800 2.500 17.500 2.500 12.500v-8z" fill="currentColor"/><path d="M12 6.500l4.300 3.100-1.600 5h-5.400l-1.600-5z" fill="none" stroke="var(--crest,#fff)" stroke-width="2" stroke-linejoin="round"/>',
   dice: '<path fill="currentColor" fill-rule="evenodd" d="M6 2h12a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4zm1.500 4a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600zM12 10.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600zm4.500 4.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z"/>',
   flag: '<path d="M5 2v20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M7 3h13l-3 5 3 5H7z" fill="currentColor"/>',
 };

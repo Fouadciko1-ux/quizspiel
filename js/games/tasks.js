@@ -4,6 +4,7 @@ import { createRng } from '../core/rng.js';
 import { SECONDS } from './catalog.js';
 import { COUNTRIES, SAME_FLAG, LOOKALIKE } from '../data/countries.js';
 import { ANIMALS, CONFUSABLE } from '../data/animals.js';
+import { CLUBS, SIMILAR } from '../data/clubs.js';
 
 export const QUESTIONS = 10;
 
@@ -25,14 +26,17 @@ function memory(rng, diff) {
 /* ---------- Quizspiele ---------- */
 // Anteil bekannter / mittlerer / seltener Motive. Auf jeder Stufe kann alles vorkommen.
 const MIX = { medium: [0.35, 0.4, 0.25], hard: [0.15, 0.4, 0.45], extreme: [0.05, 0.25, 0.7] };
+// Vereine haben vier Bekanntheitsstufen: Weltklubs, bekannte, weniger bekannte, Experten
+const CLUB_MIX = { medium: [0.4, 0.4, 0.2, 0], hard: [0.1, 0.35, 0.4, 0.15], extreme: [0, 0.1, 0.4, 0.5] };
 const pairs = groups => (a, b) => groups.some(g => g.includes(a) && g.includes(b));
-const sameFlag = pairs(SAME_FLAG), confusable = pairs(CONFUSABLE);
+const sameFlag = pairs(SAME_FLAG), confusable = pairs(CONFUSABLE), similar = pairs(SIMILAR);
 
 /** Zieht Motive ohne Doppelte. Zuletzt gesehene (avoid, älteste zuerst) kommen nur, wenn sonst nichts übrig ist. */
-function draw(rng, diff, pool, avoid) {
+function draw(rng, pool, avoid, mix) {
   const used = new Set(), seen = new Map(avoid.map((id, i) => [id, i])), out = [];
   while (out.length < QUESTIONS) {
-    const x = rng.next(), [a, b] = MIX[diff], tier = x < a ? 1 : x < a + b ? 2 : 3;
+    let x = rng.next(), tier = 1;
+    for (const share of mix) { if (x < share || tier === mix.length) break; x -= share; tier++; }
     const open = pool.filter(p => p.tier === tier && !used.has(p.id)), fresh = open.filter(p => !seen.has(p.id));
     const item = fresh.length ? rng.pick(fresh) : open.sort((p, q) => seen.get(p.id) - seen.get(q.id))[0];
     used.add(item.id); out.push(item);
@@ -50,7 +54,7 @@ const near = (item, list, key) => list.filter(x => x[key] === item[key]);
 const upTo = (tier, list) => list.filter(x => x.tier <= tier);
 
 function laender(rng, diff, avoid) {
-  return draw(rng, diff, COUNTRIES, avoid).map(c => {
+  return draw(rng, COUNTRIES, avoid, MIX[diff]).map(c => {
     const others = COUNTRIES.filter(x => x.id !== c.id && !sameFlag(x.id, c.id));
     const twins = LOOKALIKE.filter(g => g.includes(c.id)).flat(), alike = rng.shuffle(others.filter(x => twins.includes(x.id)));
     const region = rng.shuffle(near(c, others, 'region')), any = rng.shuffle(upTo(Math.max(2, c.tier), others));
@@ -59,7 +63,7 @@ function laender(rng, diff, avoid) {
   });
 }
 function staedte(rng, diff, avoid) {
-  return draw(rng, diff, COUNTRIES, avoid).map(c => {
+  return draw(rng, COUNTRIES, avoid, MIX[diff]).map(c => {
     // Städte, die teilweise richtig wären (Regierungssitz, frühere Hauptstadt), sind gesperrt
     const free = list => rng.shuffle(list).filter(city => !c.blocked.includes(city));
     const others = COUNTRIES.filter(x => x.id !== c.id);
@@ -72,7 +76,7 @@ function staedte(rng, diff, avoid) {
 }
 function tiere(rng, diff, avoid) {
   // Innerhalb eines Duells werden die Tiere immer seltener
-  return draw(rng, diff, ANIMALS, avoid).sort((a, b) => a.tier - b.tier).map(t => {
+  return draw(rng, ANIMALS, avoid, MIX[diff]).sort((a, b) => a.tier - b.tier).map(t => {
     const others = ANIMALS.filter(x => x.id !== t.id && !confusable(x.id, t.id));
     const group = rng.shuffle(near(t, others, 'group')), any = rng.shuffle(upTo(Math.max(2, t.tier), others));
     const list = { medium: [...group.slice(0, 2), ...any], hard: [...group, ...any] }[diff === 'medium' ? diff : 'hard'];
@@ -80,6 +84,17 @@ function tiere(rng, diff, avoid) {
   });
 }
 
-const MAKERS = { memory, laender, staedte, tiere };
+function vereine(rng, diff, avoid) {
+  return draw(rng, CLUBS, avoid, CLUB_MIX[diff]).sort((a, b) => a.tier - b.tier).map(c => {
+    const others = CLUBS.filter(x => x.id !== c.id && !similar(x.id, c.id)), known = upTo(Math.max(2, c.tier), others);
+    // Falsche Antworten kommen aus demselben Land, dann aus derselben Weltgegend
+    const home = rng.shuffle(near(c, known, 'country')), region = rng.shuffle(near(c, known, 'region')), any = rng.shuffle(known);
+    const list = diff === 'medium' ? [...home.slice(0, 2), ...any] : [...home, ...region, ...any];
+    // Für den Computergegner zählt die seltenste Stufe wie „selten“
+    return { ...question(rng, c, c.name, wrongAnswers(c.name, list.map(x => x.name))), tier: Math.min(3, c.tier) };
+  });
+}
+
+const MAKERS = { memory, laender, staedte, tiere, vereine };
 /** avoid: Motive, die der Spieler zuletzt gesehen hat. Gehört zum Setup, damit ein zweites Gerät dieselben Aufgaben erhält. */
 export const createTasks = (gameId, diff, seed, avoid = [], seconds = SECONDS.start) => MAKERS[gameId](createRng(seed), diff, avoid).map(t => ({ ...t, limit: seconds * 1000 }));

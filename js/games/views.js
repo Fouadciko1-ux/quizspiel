@@ -59,11 +59,12 @@ export async function memory(ctx) {
   }
 }
 
-/* ================= Quiz: Länder, Hauptstädte, Tiere ================= */
+/* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine ================= */
 const QUIZ = {
   laender: { dir: 'flags', ask: 'Welches Land ist das?', alt: 'Flagge des gesuchten Landes' },
   staedte: { dir: 'flags', ask: 'Wie heißt die Hauptstadt?', alt: 'Flagge des Landes' },
   tiere: { dir: 'animals', ask: 'Welches Tier ist das?', alt: 'Foto des gesuchten Tieres' },
+  vereine: { dir: 'clubs', ask: 'Welcher Verein ist das?', alt: 'Logo des gesuchten Vereins' },
 };
 export const quizImage = (gameId, id) => `${QUIZ[gameId].dir}/${id}.webp`;
 const LETTERS = 'ABCD';
@@ -82,7 +83,7 @@ export const preloadQuiz = (gameId, tasks) => tasks.map(t => loadImage(quizImage
 
 export async function quiz(ctx) {
   const { stage, tasks, clock, opponent, oppName, oppId, gameId, images } = ctx, kind = QUIZ[gameId];
-  stage.innerHTML = `<div class="quiz"><div class="prompt"><div class="pic"></div><p class="ask" role="status"></p><span class="fuse"></span></div>
+  stage.innerHTML = `<div class="quiz" data-game="${gameId}"><div class="prompt"><div class="pic"></div><p class="ask" role="status"></p><span class="fuse"></span></div>
     <div class="answers"></div><p class="opp-state"></p></div>`;
   const pic = stage.querySelector('.pic'), ask = stage.querySelector('.ask'), fuse = stage.querySelector('.fuse'), list = stage.querySelector('.answers'), state = stage.querySelector('.opp-state');
   const say = (big, small = '') => { ask.innerHTML = '<b></b><span></span>'; ask.firstChild.textContent = big; ask.lastChild.textContent = small; };

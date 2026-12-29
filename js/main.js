@@ -92,7 +92,7 @@ const SCREENS = {
   minispiele() {
     return `<div class="screen">${top('Minispiele')}<div class="body games">${CHOICES.map(g => {
       const w = S.perGame[g.id] ?? { games: 0, wins: 0 }, v = Math.max(0, ...DIFFS.map(d => S.best[`${g.id}:${d.id}`]?.score ?? 0));
-      const stat = g.id === 'zufall' ? 'Eines der vier Spiele' : w.games ? `${num(w.wins)} von ${num(w.games)} gewonnen${v ? `, Rekord ${num(v)}` : ''}` : 'Noch nicht gespielt';
+      const stat = g.id === 'zufall' ? 'Eines der fünf Spiele' : w.games ? `${num(w.wins)} von ${num(w.games)} gewonnen${v ? `, Rekord ${num(v)}` : ''}` : 'Noch nicht gespielt';
       return `<button class="game" style="--g:${g.color}" data-play="${g.id}"><span class="game-art">${icon(g.icon)}</span><span class="game-text"><b>${g.name}</b><span>${g.rule}</span><small>${stat}</small></span></button>`; }).join('')}</div></div>`;
   },
   profil() {
@@ -268,7 +268,7 @@ const ACTS = {
   },
   async credits() {
     const { CREDITS } = await import('./data/credits.js'), { ANIMALS } = await import('./data/animals.js');
-    modal(`<h2>Bildnachweise</h2><p>Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen: <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. Die Flaggen sind gemeinfrei (Wikimedia Commons).</p>
+    modal(`<h2>Bildnachweise</h2><p>Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen: <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. Die Flaggen sind gemeinfrei (Wikimedia Commons).</p><p>Vereinslogos: Sammlung <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.</p>
       <button class="btn yellow" data-act="close">Schließen</button><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${a.name}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul>`);
   },
   reset() { modal('<h2>Alles löschen?</h2><p>Level, Rekorde und Belohnungen sind dann endgültig weg.</p><button class="btn yellow" data-act="close">Behalten</button><button class="btn danger" data-act="reset2">Endgültig löschen</button>'); },

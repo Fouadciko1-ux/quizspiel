@@ -8,6 +8,7 @@ import { scoreMatch, decide, quizPoints } from '../js/core/scoring.js';
 import { createRng } from '../js/core/rng.js';
 import { COUNTRIES, countryById, SAME_FLAG, LOOKALIKE } from '../js/data/countries.js';
 import { ANIMALS, CONFUSABLE } from '../js/data/animals.js';
+import { CLUBS, SIMILAR } from '../js/data/clubs.js';
 import { CREDITS } from '../js/data/credits.js';
 import * as P from '../js/core/progress.js';
 
@@ -15,7 +16,7 @@ const QUIZ = GAMES.filter(g => g.mode === 'quiz'), file = p => new URL('../' + p
 const each = (fn, list = GAMES, n = 200) => { for (const g of list) for (const d of DIFFS) for (let s = 1; s <= n; s++) fn(g, d.id, s * 7919); };
 
 test('genau die gewünschten Minispiele sind da', () => {
-  assert.deepEqual(GAMES.map(g => g.id), ['laender', 'staedte', 'tiere', 'memory']); assert.equal(RANDOM.name, 'Zufall');
+  assert.deepEqual(GAMES.map(g => g.id), ['laender', 'staedte', 'tiere', 'vereine', 'memory']); assert.equal(RANDOM.name, 'Zufall');
   for (const old of ['blitz', 'colors', 'shapes', 'math']) assert.equal(choiceById(old), undefined);
 });
 test('Länderdaten: 195 Staaten, alles eindeutig, Flaggen vorhanden', () => {
@@ -34,6 +35,13 @@ test('Tierdaten: eindeutig, Foto und Bildnachweis vorhanden', () => {
   assert.equal(Object.keys(CREDITS).length, ANIMALS.length);
   for (const id of CONFUSABLE.flat()) assert.ok(ANIMALS.some(a => a.id === id), id);
 });
+test('Vereinsdaten: eindeutig, Logo vorhanden, alle Stufen gut gefüllt', () => {
+  for (const k of ['id', 'name']) assert.equal(new Set(CLUBS.map(c => c[k])).size, CLUBS.length, k);
+  assert.deepEqual(readdirSync(file('clubs')).sort(), CLUBS.map(c => c.id + '.webp').sort());
+  for (const c of CLUBS) { assert.ok(statSync(file(`clubs/${c.id}.webp`)).size > 500, c.id); assert.ok(c.name && c.country && c.region && [1, 2, 3, 4].includes(c.tier), c.id); }
+  for (const t of [1, 2, 3, 4]) assert.ok(CLUBS.filter(c => c.tier === t).length >= 50, 'Stufe ' + t);
+  for (const id of SIMILAR.flat()) assert.ok(CLUBS.some(c => c.id === id), id);
+});
 test('gleiches Setup ergibt gleiche Aufgaben', () => each((g, d, s) => {
   const avoid = COUNTRIES.slice(0, 40).map(c => c.id); assert.deepEqual(createTasks(g.id, d, s, avoid), createTasks(g.id, d, s, avoid)); }, GAMES, 40));
 test('Quizfragen: 4 verschiedene Antworten, genau eine richtig, kein Motiv doppelt', () => each((g, d, s) => {
@@ -41,6 +49,7 @@ test('Quizfragen: 4 verschiedene Antworten, genau eine richtig, kein Motiv doppe
   for (const t of tasks) {
     assert.equal(new Set(t.options).size, 4); assert.equal(t.options.filter(o => o === t.answer).length, 1); assert.ok(t.options.every(Boolean));
     if (g.id === 'tiere') { assert.equal(ANIMALS.find(a => a.id === t.id).name, t.answer); for (const p of CONFUSABLE.filter(p => p.includes(t.id))) for (const o of p) if (o !== t.id) assert.ok(!t.options.includes(ANIMALS.find(a => a.id === o).name)); }
+    if (g.id === 'vereine') { assert.equal(CLUBS.find(c => c.id === t.id).name, t.answer); assert.ok(t.options.every(o => CLUBS.some(c => c.name === o))); for (const p of SIMILAR.filter(p => p.includes(t.id))) for (const o of p) if (o !== t.id) assert.ok(!t.options.includes(CLUBS.find(c => c.id === o).name)); }
     const c = countryById[t.id];
     if (g.id === 'laender') { assert.equal(c.name, t.answer); for (const p of SAME_FLAG.filter(p => p.includes(t.id))) for (const o of p) if (o !== t.id) assert.ok(!t.options.includes(countryById[o].name)); }
     if (g.id === 'staedte') { assert.equal(c.capital, t.answer); assert.equal(c.name, t.title); assert.ok(!t.options.some(o => c.blocked.includes(o)), t.title); }
@@ -50,7 +59,9 @@ test('jedes Motiv kommt auf jeder Stufe vor, die richtige Antwort steht überall
   for (const g of QUIZ) for (const { id: d } of DIFFS) {
     const seen = new Set(), pos = [0, 0, 0, 0]; let recent = [];
     for (let s = 0; s < 1200; s++) for (const t of createTasks(g.id, d, s * 97 + 3)) { seen.add(t.id); pos[t.options.indexOf(t.answer)]++; }
-    assert.equal(seen.size, g.id === 'tiere' ? ANIMALS.length : 195, `${g.id} ${d}`); assert.ok(Math.max(...pos) / Math.min(...pos) < 1.15);
+    // Bei den Vereinen gibt es auf Mittel keine Experten-Logos und auf Extrem keine Weltklubs
+    const all = g.id === 'vereine' ? CLUBS.filter(c => c.tier !== { medium: 4, extreme: 1 }[d]).length : g.id === 'tiere' ? ANIMALS.length : 195;
+    assert.equal(seen.size, all, `${g.id} ${d}`); assert.ok(Math.max(...pos) / Math.min(...pos) < 1.15);
   }
 });
 test('Wiederholungen: in vier Duellen hintereinander kein Motiv doppelt', () => each((g, d, s) => {

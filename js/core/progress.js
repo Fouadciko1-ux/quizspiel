@@ -111,6 +111,7 @@ export const ACHIEVEMENTS = [
   ['land100', 'Weltreise', 'Erkenne 100 Flaggen', 100, s => solved(s, 'laender'), 150],
   ['stadt100', 'Stadtführer', 'Nenne 100 Hauptstädte', 100, s => solved(s, 'staedte'), 150],
   ['tier100', 'Tierfreund', 'Erkenne 100 Tiere', 100, s => solved(s, 'tiere'), 150],
+  ['verein100', 'Fußballkenner', 'Erkenne 100 Vereine', 100, s => solved(s, 'vereine'), 150],
   ['quiz10', 'Volle Punktzahl', 'Beantworte 10 von 10 Quizfragen richtig', 10, s => Math.max(0, ...GAMES.filter(g => g.mode === 'quiz').map(g => s.perGame[g.id]?.most ?? 0)), 200],
   ['clean1', 'Fehlerfrei', 'Gewinne ohne einen Fehler', 1, s => s.flawless, 50],
   ['clean25', 'Perfektionist', 'Gewinne 25-mal ohne Fehler', 25, s => s.flawless, 300],
