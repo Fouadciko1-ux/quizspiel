@@ -30,12 +30,6 @@ android {
             }
         }
     }
-    // Der HTML-Bericht von Lint stürzt mit dieser Werkzeugfassung ab, geprüft wird trotzdem alles
-    lint {
-        htmlReport = false
-        xmlReport = false
-        textReport = true
-    }
     buildTypes {
         release {
             if (System.getenv("ANDROID_KEYSTORE")) signingConfig signingConfigs.release
