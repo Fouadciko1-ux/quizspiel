@@ -18,7 +18,8 @@ function fakeRoom() {
   build();
 }
 // NET=1: statt des claude.ai-Treffpunkts die Webseiten-Fassung mit Code, gegen einen nachgebauten Supabase-Realtime-Server.
-const NET = !!process.env.NET, joined = new Map(), dead = new Set(), sizes = [];
+// LIVE=1: wie NET, aber gegen den echten Online-Dienst aus js/config.js.
+const LIVE = !!process.env.LIVE, NET = LIVE || !!process.env.NET, joined = new Map(), dead = new Set(), sizes = [];
 function realtime(ws, page) {
   if (dead.has(page)) return ws.close({ code: 3000 });
   (page.__ws ??= []).push(ws); ws.onClose(() => joined.delete(ws)); joined.set(ws, new Set());
@@ -35,12 +36,13 @@ function realtime(ws, page) {
   });
 }
 (async () => {
-  const b = await chromium.launch(), ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1 });
+  const b = await chromium.launch(LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}), ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1 });
   const errors = [];
   const open = async (name, room = true) => {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
     if (!room) await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: '', key: '', site: '' };" }));
-    if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: 'https://test.supabase.co', key: 'k', site: '' };" })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
+    if (room && LIVE) p.on('websocket', ws => ws.on('socketerror', e => console.log(name, 'socket:', e)));
+    else if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: 'https://test.supabase.co', key: 'k', site: '' };" })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
     else if (room) await p.addInitScript(fakeRoom);
     await p.goto('http://localhost:8080/#online'); await p.waitForSelector('.online'); if (room) await p.fill('#name', name); return p;
   };
