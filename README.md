@@ -46,4 +46,5 @@ Test mit zwei Geräten: `PART=duell node tests/online.cjs bilderordner`, weitere
 
 ## Tests
 - `npm test` prüft Aufgaben, Wertung, Gegnerstärke und Fortschritt
+- `node tests/native.cjs` prüft die App-Brücke (Anleitung in der Datei)
 - `node tests/e2e.cjs [Bilderordner]` spielt alle Minispiele im Browser (Playwright und laufender Server nötig)

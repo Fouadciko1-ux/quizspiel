@@ -13,7 +13,9 @@ on:
         default: false
 permissions:
   contents: read
-concurrency: { group: apps, cancel-in-progress: false }
+concurrency:
+  group: apps-${{ inputs.store && 'store' || 'probe' }}
+  cancel-in-progress: ${{ !inputs.store }}
 env:
   STORE: ${{ inputs.store && '1' || '' }}
 jobs:
@@ -22,10 +24,10 @@ jobs:
     timeout-minutes: 30
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - run: npm test
         working-directory: .
@@ -46,18 +48,18 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: ./gradlew --no-daemon assembleDebug bundleRelease lintRelease -PversionCode=${{ github.run_number }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: android-test-apk, path: mobile/android/app/build/outputs/apk/debug/*.apk, retention-days: 14 }
       - if: env.STORE
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: android-playstore-aab, path: mobile/android/app/build/outputs/bundle/release/*.aab, retention-days: 30 }
   ios:
     runs-on: macos-26
     timeout-minutes: 45
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - run: npm ci
       - if: env.STORE
