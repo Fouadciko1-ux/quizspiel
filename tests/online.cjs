@@ -39,6 +39,7 @@ function realtime(ws, page) {
   const errors = [];
   const open = async (name, room = true) => {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
+    if (!room) await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: '', key: '', site: '' };" }));
     if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const ONLINE = { url: 'https://test.supabase.co', key: 'k', site: '' };" })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
     else if (room) await p.addInitScript(fakeRoom);
     await p.goto('http://localhost:8080/#online'); await p.waitForSelector('.online'); if (room) await p.fill('#name', name); return p;
