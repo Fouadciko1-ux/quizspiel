@@ -1,5 +1,5 @@
 // Zwei Geräte gegeneinander. Der Treffpunkt der Seite ist über BroadcastChannel nachgebaut (nur Anwesenheit, 90 ms Verzögerung).
-// Teil wählen: PART=duell|memory|revanche|abbruch|sonder|versionen (nur mit NET=1)   Aufruf: node tests/online.cjs bilderordner
+// Teil wählen: PART=duell|memory|revanche|abbruch|sonder|versionen|sprachen (beide nur mit NET=1)   Aufruf: node tests/online.cjs bilderordner
 const fs = require('node:fs');
 const { chromium, devices } = require('playwright'), assert = require('assert');
 const DIR = process.argv[2] ?? '.', PART = process.env.PART ?? 'duell';
@@ -76,9 +76,7 @@ function realtime(ws, page) {
       assert.deepEqual(x.map(s => s.split('|').map(o => translate('en', o)).join('|')), y); assert.notDeepEqual(x, y);
       const [r, s] = await Promise.all([result(A), result(B)]); mirrored(r, s); assert.equal(r.head, 'Verloren'); assert.equal(s.head, 'You win!'); await shot(B, 'englisch-' + game); console.log(game, y[0], r); await A.close(); await B.close();
     }
-  }
-  // Webseite gegen App: In der App fehlt ein Minispiel, oder die Inhalte sind verschieden alt
-  if (PART === 'versionen') {
+  } else if (PART === 'versionen') { // Webseite gegen App: In der App fehlt ein Minispiel, oder die Inhalte sind verschieden alt
     const A = await open('Mia'), B = await open('Tom', true, "'vereine'");
     assert.equal(await B.locator('[data-pick=vereine]').count(), 0); assert.equal(await A.locator('[data-pick=vereine]').count(), 1);
     await host(A, 'vereine'); await enter(B, await code(A)); await B.waitForSelector('.sheet'); assert.match(await text(B, '.sheet'), /Vereine erraten“ gibt es in der App nicht/); await B.tap('.sheet button'); await A.tap('[data-act=unhost]');
