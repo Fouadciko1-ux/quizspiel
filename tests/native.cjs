@@ -15,7 +15,7 @@ const fake = saved => {
 };
 (async () => {
   const b = await chromium.launch(), { defaultBrowserType, ...d } = devices['Galaxy S9+'];
-  const open = async saved => { const p = await (await b.newContext(d)).newPage(); p.on('pageerror', e => { throw e; }); await p.addInitScript(`(${fake})(${JSON.stringify(saved)});`); await p.addInitScript(bridge); await p.goto('http://localhost:8090/'); await p.waitForSelector('.home'); await p.waitForTimeout(600); return p; };
+  const open = async saved => { const p = await (await b.newContext({ ...d, locale: 'de-DE' })).newPage(); p.on('pageerror', e => { throw e; }); await p.addInitScript(`(${fake})(${JSON.stringify(saved)});`); await p.addInitScript(bridge); await p.goto('http://localhost:8090/'); await p.waitForSelector('.home'); await p.waitForTimeout(600); return p; };
   const did = (p, plugin, method) => p.evaluate(([a, b]) => window.__calls.filter(c => c[0] === a && c[1] === b).length, [plugin, method]), back = async p => { await p.evaluate(() => window.__back()); await p.waitForTimeout(250); };
   let p = await open({});
   assert.ok(await did(p, 'SplashScreen', 'hide'), 'Startbild weg');

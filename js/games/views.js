@@ -1,19 +1,20 @@
 // Spielansichten. Sie zeigen Aufgaben an, melden eigene Ereignisse über
 // ctx.log(...) und erfahren Ereignisse des Gegners über ctx.onOpp.
+import { tr, locale } from '../i18n.js';
 import { play, buzz } from '../core/audio.js';
 import { onTap, floatText } from '../ui/fx.js';
 import { avatar, icon } from '../ui/art.js';
 import { quizPoints } from '../core/scoring.js';
 
-export const fmtMs = ms => ms == null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
+export const fmtMs = ms => ms == null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
 /* ================= Gedächtnis ================= */
 const PAD_COLORS = ['#ff3b4e', '#2747ff', '#ffc800', '#13a34a', '#ff7fc4', '#1fcfc4'];
-const PAD_NAMES = ['Rot', 'Blau', 'Gelb', 'Grün', 'Pink', 'Türkis'];
+const PAD_NAMES = [tr('Rot'), tr('Blau'), tr('Gelb'), tr('Grün'), tr('Pink'), tr('Türkis')];
 export async function memory(ctx) {
   const { stage, tasks, clock, opponent, oppName } = ctx, count = tasks[0].pads;
   stage.innerHTML = `<div class="memory"><div class="prompt"><strong id="mem-text"></strong>
-    <div class="trail"><span>Du</span><i class="dots" data-side="me"></i><span>${oppName}</span><i class="dots" data-side="opp"></i></div></div>
+    <div class="trail"><span>${tr('Du')}</span><i class="dots" data-side="me"></i><span>${oppName}</span><i class="dots" data-side="opp"></i></div></div>
     <div class="pads" data-n="${count}">${Array.from({ length: count }, (_, k) => `<button class="pad" data-pad="${k}" style="--c:${PAD_COLORS[k]}" aria-label="${PAD_NAMES[k]}"></button>`).join('')}</div></div>`;
   const text = stage.querySelector('#mem-text'), pads = [...stage.querySelectorAll('.pad')], board = stage.querySelector('.pads');
   const dots = side => stage.querySelector(`.dots[data-side=${side}]`);
@@ -26,10 +27,10 @@ export async function memory(ctx) {
     const { seq, step } = tasks[i];
     ctx.setRound(i, tasks.length); fill('me', seq.length, 0); fill('opp', seq.length, 0);
     await opponent.sync?.(i);
-    text.textContent = 'Merke dir die Folge'; board.dataset.mode = 'watch';
+    text.textContent = tr('Merke dir die Folge'); board.dataset.mode = 'watch';
     await clock.wait(550);
     for (const k of seq) { flash(k, step * 0.65); await clock.wait(step); }
-    text.textContent = 'Jetzt du!'; board.dataset.mode = 'play';
+    text.textContent = tr('Jetzt du!'); board.dataset.mode = 'play';
     const start = clock.now();
     let pos = 0, me, opp, done;
     const over = new Promise(r => { done = r; });
@@ -37,8 +38,8 @@ export async function memory(ctx) {
       if (me) return;
       me = { i, taps: pos, done: ok, ms: Math.round(clock.now() - start) };
       fill('me', seq.length, pos, !ok); board.dataset.mode = 'watch'; ctx.log(me); ctx.refresh();
-      if (ok) { text.textContent = 'Perfekt!'; play('good', 4); floatText(stage, '+' + ctx.lastGain()); buzz(20); }
-      else { text.textContent = 'Leider falsch'; play('bad'); buzz([60, 40, 60]); }
+      if (ok) { text.textContent = tr('Perfekt!'); play('good', 4); floatText(stage, '+' + ctx.lastGain()); buzz(20); }
+      else { text.textContent = tr('Leider falsch'); play('bad'); buzz([60, 40, 60]); }
       if (opp) done(); else opponent.hurry();
     };
     press = k => {
@@ -52,7 +53,7 @@ export async function memory(ctx) {
       opp = ev; fill('opp', seq.length, ev.taps, !ev.done); ctx.refresh(); if (me) done();
     };
     opponent.begin(i);
-    const timeout = clock.after(2500 + 1200 * seq.length, () => { finish(false); text.textContent = 'Zeit abgelaufen'; });
+    const timeout = clock.after(2500 + 1200 * seq.length, () => { finish(false); text.textContent = tr('Zeit abgelaufen'); });
     await over;
     clock.cancel(timeout); press = () => {}; ctx.onOpp = null;
     await clock.wait(1000);
@@ -61,10 +62,10 @@ export async function memory(ctx) {
 
 /* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine ================= */
 const QUIZ = {
-  laender: { dir: 'flags', ask: 'Welches Land ist das?', alt: 'Flagge des gesuchten Landes' },
-  staedte: { dir: 'flags', ask: 'Wie heißt die Hauptstadt?', alt: 'Flagge des Landes' },
-  tiere: { dir: 'animals', ask: 'Welches Tier ist das?', alt: 'Foto des gesuchten Tieres' },
-  vereine: { dir: 'clubs', ask: 'Welcher Verein ist das?', alt: 'Logo des gesuchten Vereins' },
+  laender: { dir: 'flags', ask: tr('Welches Land ist das?'), alt: tr('Flagge des gesuchten Landes') },
+  staedte: { dir: 'flags', ask: tr('Wie heißt die Hauptstadt?'), alt: tr('Flagge des Landes') },
+  tiere: { dir: 'animals', ask: tr('Welches Tier ist das?'), alt: tr('Foto des gesuchten Tieres') },
+  vereine: { dir: 'clubs', ask: tr('Welcher Verein ist das?'), alt: tr('Logo des gesuchten Vereins') },
 };
 export const quizImage = (gameId, id) => `${QUIZ[gameId].dir}/${id}.webp`;
 const LETTERS = 'ABCD';
@@ -99,19 +100,19 @@ export async function quiz(ctx) {
   for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i], good = task.options.indexOf(task.answer);
     ctx.setRound(i, tasks.length); ctx.pip(i, 'now');
-    pic.replaceChildren(); fuse.replaceChildren(); list.replaceChildren(); state.textContent = ''; say('Bild wird geladen …');
+    pic.replaceChildren(); fuse.replaceChildren(); list.replaceChildren(); state.textContent = ''; say(tr('Bild wird geladen …'));
     const img = await images[i];
     await opponent.sync?.(i);
     if (!stage.isConnected) break;
-    if (!img) { say('Bild fehlt', 'Diese Frage zählt für niemanden.'); ctx.pip(i, 'none'); await clock.wait(1500); continue; }
+    if (!img) { say(tr('Bild fehlt'), tr('Diese Frage zählt für niemanden.')); ctx.pip(i, 'none'); await clock.wait(1500); continue; }
     if (clock.paused) await clock.wait(0);
     img.alt = kind.alt; img.draggable = false; pic.append(img);
-    say(task.title ?? kind.ask, task.title ? kind.ask : '');
+    say(task.title ? tr(task.title) : kind.ask, task.title ? kind.ask : '');
     list.innerHTML = task.options.map((_, k) => `<button class="answer" data-k="${k}" data-ok="${+(k === good)}"><b>${LETTERS[k]}</b><span></span><i></i></button>`).join('');
     const buttons = [...list.children];
-    buttons.forEach((b, k) => { b.children[1].textContent = task.options[k]; onTap(b, () => choose(k)); });
+    buttons.forEach((b, k) => { b.children[1].textContent = tr(task.options[k]); onTap(b, () => choose(k)); });
     fuse.innerHTML = `<i style="animation-duration:${task.limit}ms"></i>`;
-    state.textContent = `${oppName} überlegt …`;
+    state.textContent = tr`${oppName} überlegt …`;
 
     const start = clock.now();
     let me, opp, done;
@@ -124,7 +125,7 @@ export async function quiz(ctx) {
       if (opp) done(); else opponent.hurry();
     };
     choose = answer;
-    ctx.onOpp = ev => { opp = ev; state.textContent = ev.pick === null ? `${oppName} war zu langsam` : `${oppName} hat geantwortet`; if (me) done(); };
+    ctx.onOpp = ev => { opp = ev; state.textContent = ev.pick === null ? tr`${oppName} war zu langsam` : tr`${oppName} hat geantwortet`; if (me) done(); };
     opponent.begin(i);
     const timeout = clock.after(task.limit, () => answer(null));
     await over;
@@ -135,8 +136,8 @@ export async function quiz(ctx) {
     buttons[good].classList.add('right'); buttons[good].children[2].innerHTML = icon('check');
     if (!me.ok && me.pick !== null) { buttons[me.pick].classList.add('wrong'); buttons[me.pick].children[2].innerHTML = icon('cross'); }
     if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${avatar(oppId)}</em>`);
-    state.textContent = opp.ok ? `${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? `${oppName}: Zeit abgelaufen` : `${oppName}: falsch`;
-    say(me.ok ? 'Richtig!' : me.pick === null ? 'Zeit abgelaufen' : 'Leider falsch', task.note || (me.ok ? '' : `${task.title ? task.title + ': ' : ''}${task.answer}`));
+    state.textContent = opp.ok ? tr`${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? tr`${oppName}: Zeit abgelaufen` : tr`${oppName}: falsch`;
+    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.note ? tr(task.note) : me.ok ? '' : `${task.title ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
     ask.dataset.r = me.ok ? 'ok' : 'bad';
     if (me.ok) { play('good', 3); floatText(stage, '+' + quizPoints(me)); buzz(20); } else { play('bad'); buzz([60, 40, 60]); }
     await clock.wait(task.note ? 2900 : me.ok ? 1500 : 2100);

@@ -62,7 +62,43 @@ Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade k
 **Support-Adresse:** https://quizspiel-nine.vercel.app/impressum.html
 **Copyright:** Jahr und Name des Betreibers
 
-**Hinweis für die Prüfer:** No login required. All content is bundled. To test online play, tap “MIT FREUND SPIELEN” → “DUELL ERSTELLEN” on one device and enter the 5-character code on a second device.
+### Englisch
+Das Spiel gibt es auf Deutsch und Englisch. Die Sprache folgt dem Gerät und lässt sich in den Einstellungen umstellen.
+
+**Name:** Quick Duel
+**Subtitle:** Flags, Animals & Memory Quiz
+**Short description (Play):** Fast quiz duels: flags, capitals, animals and memory. Play friends online.
+**Promotional text:** Challenge your friends to fast quiz duels: flags, capitals, animals and memory. Free, no ads, no account.
+**Keywords:** `trivia,geography,countries,capitals,world,friends,online,brain,learn,guess,photo,versus,multiplayer`
+
+**Description:**
+
+> Who is faster? In Quick Duel you face three cheeky computer opponents in short duels, or play online against your friends.
+>
+> MINI GAMES
+> • Guess the Country: 195 flags from around the world
+> • Guess the Capital: do you really know them all?
+> • Animal Quiz: real photos, from familiar to exotic
+> • Memory: remember the color sequence
+> • Random: let us surprise you
+>
+> HOW IT WORKS
+> Ten questions, four answers, one opponent. The faster you tap the right answer, the more points you get. You choose between 10 and 20 seconds per question and pick Medium, Hard or Extreme.
+>
+> WITH FRIENDS
+> Create a duel, send the code or link, start playing. Everyone on their own phone, no sign-up. Works across languages: you can play in English while your friend plays in German.
+>
+> WHAT AWAITS YOU
+> • Levels, avatars, colors, patterns and titles to unlock
+> • Daily tasks, achievements and best scores
+> • Everything except online duels works without internet
+> • No ads, no purchases, no account
+
+**Privacy policy:** https://quizspiel-nine.vercel.app/privacy.html
+**Support:** https://quizspiel-nine.vercel.app/imprint.html
+**Länder:** alle außer Festlandchina und Vietnam (dort sind für Spiele eigene Genehmigungen nötig).
+
+**Hinweis für die Prüfer:** No login required. All content is bundled. To test online play, tap “PLAY WITH A FRIEND” → “CREATE DUEL” on one device and enter the 5-character code on a second device.
 
 ## 5. Bilder (Ordner `store/`)
 | Datei | Wofür |
@@ -71,6 +107,7 @@ Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade k
 | `iphone-6.9/` (1290 × 2796) | App Store, großes iPhone (freiwillig, über „Medienverwaltung“) |
 | `ipad-13/` (2064 × 2752) | App Store, iPad |
 | `android/` (1080 × 1920) | Play Store, Handy |
+| `en/…` | dieselben Bilder auf Englisch |
 | `play-icon-512.png`, `play-grafik-1024x500.png` | Play Store |
 
 ## 6. Fragebögen

@@ -1,4 +1,5 @@
 // Fortschritt: XP, Level, Belohnungen, Tagesaufgaben, Erfolge. Ohne Oberfläche.
+import { tr } from '../i18n.js';
 import { createRng, hashString } from './rng.js';
 import { GAMES, SECONDS, diffById, gameById, choiceById } from '../games/catalog.js';
 
@@ -6,7 +7,7 @@ export const AVATARS = [
   ['funke', 'Funke'], ['mieze', 'Mieze'], ['bruno', 'Bruno'], ['quak', 'Quak'], ['buh', 'Buh'], ['hoppel', 'Hoppel'],
   ['beep', 'Beep'], ['glubsch', 'Glubsch'], ['fuchsi', 'Fuchsi'], ['tropfi', 'Tropfi'], ['haiko', 'Haiko'], ['panda', 'Pandu'],
   ['spross', 'Spross'], ['lava', 'Lava'], ['ninja', 'Schatten'], ['drago', 'Drago'], ['astro', 'Astro'], ['koenig', 'König Blitz'],
-];
+].map(([id, name, ...rest]) => [id, tr(name), ...rest]);
 export const DESIGNS = [
   ['blau', 'Azur', '#2747ff', '#1a2fb8', '#fff'], ['gruen', 'Dschungel', '#0c8f4a', '#076534', '#fff'],
   ['pink', 'Kaugummi', '#ff6fb5', '#d63d88', '#1b1642'], ['tuerkis', 'Lagune', '#1fcfc4', '#0b978f', '#1b1642'],
@@ -14,19 +15,19 @@ export const DESIGNS = [
   ['mint', 'Minze', '#9af0c4', '#52bd8b', '#1b1642'], ['kakao', 'Kakao', '#7b4a2c', '#53301b', '#fff'],
   ['himmel', 'Himmel', '#7cc9ff', '#3f94d6', '#1b1642'], ['beere', 'Beere', '#a3124f', '#6e0833', '#fff'],
   ['nacht', 'Mitternacht', '#1b1642', '#0c0926', '#fff'], ['gold', 'Gold', '#f2b705', '#b38300', '#1b1642'],
-];
+].map(([id, name, ...rest]) => [id, tr(name), ...rest]);
 export const PATTERNS = [
-  ['glatt', 'Glatt'], ['punkte', 'Punkte'], ['streifen', 'Streifen'], ['karo', 'Karo'],
+  ['glatt', 'Glatt'], ['punkte', 'Punkte§Muster'], ['streifen', 'Streifen'], ['karo', 'Karo'],
   ['strahlen', 'Strahlen'], ['ringe', 'Ringe'], ['zacken', 'Zacken'], ['netz', 'Netz'],
-];
+].map(([id, name, ...rest]) => [id, tr(name), ...rest]);
 export const TITLES = [
   ['neuling', 'Neuling'], ['tippfuchs', 'Tippfuchs'], ['schnellfinger', 'Schnellfinger'], ['kopfmensch', 'Quizkopf'],
   ['farbprofi', 'Flaggenprofi'], ['duellant', 'Duellant'], ['formjaeger', 'Tierkenner'], ['turbo', 'Turbo'],
   ['stratege', 'Stratege'], ['champion', 'Champion'], ['blitzmeister', 'Blitzmeister'], ['legende', 'Legende'], ['unschlagbar', 'Unschlagbar'],
-];
+].map(([id, name, ...rest]) => [id, tr(name), ...rest]);
 export const KINDS = {
-  avatar: { list: AVATARS, start: 3, label: 'Avatar' }, design: { list: DESIGNS, start: 2, label: 'Farbe' },
-  pattern: { list: PATTERNS, start: 1, label: 'Muster' }, title: { list: TITLES, start: 1, label: 'Titel' },
+  avatar: { list: AVATARS, start: 3, label: tr('Avatar') }, design: { list: DESIGNS, start: 2, label: tr('Farbe') },
+  pattern: { list: PATTERNS, start: 1, label: tr('Muster') }, title: { list: TITLES, start: 1, label: tr('Titel') },
 };
 // Belohnungspfad: ab Level 2 pro Level genau eine Freischaltung, bunt gemischt
 export const TRACK = (() => {
@@ -49,7 +50,7 @@ export function nextReward(level) {
   const r = TRACK.find(x => x.level > level);
   if (r) return r;
   const n = starsAt(level) + 1;
-  return { kind: 'star', name: `${n}. Meisterstern`, level: LAST_TRACK_LEVEL + n * STAR_EVERY };
+  return { kind: 'star', name: tr`${n}. Meisterstern`, level: LAST_TRACK_LEVEL + n * STAR_EVERY };
 }
 
 export const xpNeeded = level => Math.min(1000, 60 + (level - 1) * 20);
@@ -60,7 +61,7 @@ export function levelInfo(xp) {
 }
 
 export const newState = (epoch = 0) => ({
-  v: 1, epoch, updatedAt: 0, name: 'Spieler', avatar: 'funke', design: 'blau', pattern: 'glatt', title: 'neuling',
+  v: 1, epoch, updatedAt: 0, name: tr('Spieler'), avatar: 'funke', design: 'blau', pattern: 'glatt', title: 'neuling',
   xp: 0, points: 0, games: 0, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0, correct: 0, flawless: 0, hardWins: 0, extremeWins: 0, friendGames: 0, friendWins: 0,
   perGame: {}, best: {}, ach: {}, top: [], adapt: {}, recent: {}, dailyDone: 0, dayStreak: 0, lastDay: '', daily: null,
   last: { game: 'laender', diff: 'medium' },
@@ -76,15 +77,15 @@ const isQuiz = id => gameById(id)?.mode === 'quiz';
 function dailyList(key) {
   const rng = createRng(hashString('quick-duel ' + key)), game = rng.pick(GAMES), n = rng.int(2, 3);
   const pool = [
-    { id: 'win', goal: n, text: `Gewinne ${n} Duelle`, of: r => +(r.outcome === 'win') },
-    { id: 'play-' + game.id, goal: 2, text: `Spiele 2-mal „${game.name}“`, of: r => +(r.gameId === game.id) },
-    { id: 'play', goal: 5, text: 'Spiele 5 Duelle', of: () => 1 },
-    { id: 'fast', goal: 1, text: 'Beantworte eine Quizfrage in unter 1,8 Sekunden', of: r => +(isQuiz(r.gameId) && r.me.bestMs != null && r.me.bestMs < 1800) },
-    { id: 'correct', goal: 25, text: 'Löse 25 Aufgaben richtig', of: r => r.me.correct },
-    { id: 'points', goal: 8000, text: 'Sammle 8.000 Punkte', of: r => r.me.points },
-    { id: 'brave', goal: 1, text: 'Gewinne auf Schwer oder Extrem', of: r => +(r.outcome === 'win' && r.difficulty !== 'medium') },
-    { id: 'clean', goal: 1, text: 'Beende ein Duell ohne Fehler', of: r => +isFlawless(r) },
-    { id: 'mix', goal: 1, text: 'Schaffe 5 richtige Antworten in Folge', of: r => +((r.me.bestStreak ?? 0) >= 5) },
+    { id: 'win', goal: n, text: tr`Gewinne ${n} Duelle`, of: r => +(r.outcome === 'win') },
+    { id: 'play-' + game.id, goal: 2, text: tr`Spiele 2-mal „${game.name}“`, of: r => +(r.gameId === game.id) },
+    { id: 'play', goal: 5, text: tr('Spiele 5 Duelle'), of: () => 1 },
+    { id: 'fast', goal: 1, text: tr('Beantworte eine Quizfrage in unter 1,8 Sekunden'), of: r => +(isQuiz(r.gameId) && r.me.bestMs != null && r.me.bestMs < 1800) },
+    { id: 'correct', goal: 25, text: tr('Löse 25 Aufgaben richtig'), of: r => r.me.correct },
+    { id: 'points', goal: 8000, text: tr('Sammle 8.000 Punkte'), of: r => r.me.points },
+    { id: 'brave', goal: 1, text: tr('Gewinne auf Schwer oder Extrem'), of: r => +(r.outcome === 'win' && r.difficulty !== 'medium') },
+    { id: 'clean', goal: 1, text: tr('Beende ein Duell ohne Fehler'), of: r => +isFlawless(r) },
+    { id: 'mix', goal: 1, text: tr('Schaffe 5 richtige Antworten in Folge'), of: r => +((r.me.bestStreak ?? 0) >= 5) },
   ];
   return rng.shuffle(pool).slice(0, 3).map(t => ({ ...t, xp: 40 }));
 }
@@ -128,7 +129,7 @@ export const ACHIEVEMENTS = [
   ['daily10', 'Fleißig', 'Schaffe 10 Tagesaufgaben', 10, s => s.dailyDone, 100],
   ['daily100', 'Jeden Tag dabei', 'Schaffe 100 Tagesaufgaben', 100, s => s.dailyDone, 600],
   ['days7', 'Eine Woche Feuer', 'Spiele 7 Tage in Folge', 7, s => s.dayStreak, 200],
-].filter(([id]) => id !== 'verein100' || gameById('vereine')).map(([id, name, text, goal, of, xp]) => ({ id, name, text, goal, of, xp }));
+].filter(([id]) => id !== 'verein100' || gameById('vereine')).map(([id, name, text, goal, of, xp]) => ({ id, name: tr(name), text: tr(text), goal, of, xp }));
 
 export const isFlawless = r => r.outcome === 'win' && r.me.wrong === 0;
 export const adaptOf = (state, gameId, diff) => (state.settings.adaptive ? state.adapt[`${gameId}:${diff}`] ?? 0 : 0);
@@ -159,26 +160,26 @@ export function applyMatch(prev, r, now = new Date()) {
   if (s.lastDay !== today) { s.dayStreak = s.lastDay === yesterday(now) ? s.dayStreak + 1 : 1; s.lastDay = today; }
 
   const gains = [
-    { label: 'Duell gespielt', xp: 20 },
-    ...(won ? [{ label: 'Sieg', xp: 30 }] : r.outcome === 'draw' ? [{ label: 'Unentschieden', xp: 15 }] : []),
-    { label: 'Leistung', xp: Math.min(20, Math.round(r.me.points / 200)) },
+    { label: tr('Duell gespielt'), xp: 20 },
+    ...(won ? [{ label: tr('Sieg'), xp: 30 }] : r.outcome === 'draw' ? [{ label: tr('Unentschieden'), xp: 15 }] : []),
+    { label: tr('Leistung'), xp: Math.min(20, Math.round(r.me.points / 200)) },
   ];
   const bonus = Math.round(gains.reduce((n, g) => n + g.xp, 0) * (diffById(r.difficulty).xp - 1));
-  if (bonus) gains.push({ label: `${diffById(r.difficulty).name}-Bonus`, xp: bonus });
+  if (bonus) gains.push({ label: tr`${diffById(r.difficulty).name}-Bonus`, xp: bonus });
 
   const wasDone = new Set(dailyStatus(s, now).filter(t => t.done).map(t => t.id));
   if (s.daily?.date !== today) s.daily = { date: today, prog: {} };
   for (const t of dailyList(today)) s.daily.prog[t.id] = Math.min(t.goal, (s.daily.prog[t.id] ?? 0) + t.of(r));
   const dailyNew = dailyStatus(s, now).filter(t => t.done && !wasDone.has(t.id));
-  for (const t of dailyNew) { s.dailyDone++; gains.push({ label: `Tagesaufgabe: ${t.text}`, xp: t.xp }); }
+  for (const t of dailyNew) { s.dailyDone++; gains.push({ label: tr`Tagesaufgabe: ${t.text}`, xp: t.xp }); }
 
   const achNew = ACHIEVEMENTS.filter(a => !s.ach[a.id] && a.of(s) >= a.goal);
-  for (const a of achNew) { s.ach[a.id] = now.getTime(); gains.push({ label: `Erfolg: ${a.name}`, xp: a.xp }); }
+  for (const a of achNew) { s.ach[a.id] = now.getTime(); gains.push({ label: tr`Erfolg: ${a.name}`, xp: a.xp }); }
 
   s.xp += gains.reduce((n, g) => n + g.xp, 0);
   const after = levelInfo(s.xp).level;
   const unlocked = TRACK.filter(t => t.level > before && t.level <= after);
-  for (let k = starsAt(before) + 1; k <= starsAt(after); k++) unlocked.push({ kind: 'star', name: `${k}. Meisterstern`, level: LAST_TRACK_LEVEL + k * STAR_EVERY });
+  for (let k = starsAt(before) + 1; k <= starsAt(after); k++) unlocked.push({ kind: 'star', name: tr`${k}. Meisterstern`, level: LAST_TRACK_LEVEL + k * STAR_EVERY });
   s.updatedAt = now.getTime();
   return { state: s, gains, before, after, unlocked, achNew, dailyNew, record, oldBest: old.score ?? null };
 }
@@ -194,7 +195,7 @@ export function remember(state, gameId, ids) {
 export const LEAGUE = [
   ['Omega', 1500000], ['Titan', 900000], ['Kobalt', 600000], ['Volta', 400000], ['Pixel', 250000], ['Schraubi', 160000],
   ['Zack', 100000], ['Mikro', 60000], ['Toasti', 35000], ['Knopf', 18000], ['Bolzen', 8000], ['Fussel', 2500],
-].map(([name, points]) => ({ name, points }));
+].map(([name, points]) => ({ name: tr(name), points }));
 
 /* ---------- Zwei Spielstände zusammenführen (Gerät + Konto) ---------- */
 export function mergeStates(a, b) {
@@ -233,5 +234,6 @@ export function reviveState(raw) {
   s.settings.seconds = Math.min(SECONDS.max, Math.max(SECONDS.min, Math.round(s.settings.seconds) || SECONDS.start));
   for (const [kind, { list }] of Object.entries(KINDS)) if (!list.some(([id]) => id === s[kind])) s[kind] = base[kind];
   s.name = String(s.name).slice(0, 14) || base.name;
+  if ([tr('Spieler'), 'Player'].includes(s.name)) s.name = base.name; // nie geändert: folgt der Sprache
   return s;
 }

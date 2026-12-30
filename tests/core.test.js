@@ -183,3 +183,26 @@ test('Prüfzahl: gleich bei gleichem Duell, anders bei anderem Startwert', async
   const { checkOf, cleanSetup } = await import('../js/online/lobby.js');
   for (const g of GAMES) { const s = seed => cleanSetup({ gameId: g.id, difficulty: 'hard', seed, seconds: 12, avoid: [] }); assert.equal(checkOf(s(5)), checkOf(s(5))); assert.notEqual(checkOf(s(5)), checkOf(s(6))); }
 });
+test('Englisch: jeder Text übersetzt, Werte vollständig, Antworten eindeutig', async () => {
+  const { EN } = await import('../js/data/en.js'), { translate } = await import('../js/i18n.js'), { readFileSync } = await import('node:fs'), need = new Set();
+  // Texte im Quelltext: tr('…') und tr`…${…}…`
+  for (const f of ['main.js', 'duel.js', 'games/views.js', 'games/catalog.js', 'core/progress.js', 'online/lobby.js']) {
+    const src = readFileSync(file('js/' + f), 'utf8');
+    for (const m of src.matchAll(/\btr\('([^']+)'\)/g)) need.add(m[1]);
+    for (let at = src.indexOf('tr`'); at >= 0; at = src.indexOf('tr`', at + 3)) {
+      let key = '', i = at + 3; for (; src[i] !== '`'; i++) { if (src[i] === '$' && src[i + 1] === '{') { let n = 0, q = false; for (i++; ; i++) { if (src[i] === '`') q = !q; if (src[i] === '{') n++; if (src[i] === '}' && !--n) break; } key += '{}'; } else key += src[i]; }
+      need.add(key);
+    }
+  }
+  const { ALL_GAMES } = await import('../js/games/catalog.js');
+  for (const g of [...ALL_GAMES, RANDOM, ...DIFFS]) for (const k of ['name', 'short', 'rule', 'note', 'unit', 'text']) if (g[k]) need.add(g[k]);
+  for (const k of [P.AVATARS, P.DESIGNS, P.TITLES, P.PATTERNS]) for (const [, n] of k) need.add(n);
+  for (const a of P.ACHIEVEMENTS) { need.add(a.name); need.add(a.text); } for (const l of P.LEAGUE) need.add(l.name);
+  for (const c of COUNTRIES) for (const x of [c.name, c.capital, ...c.cities, c.note]) if (x) need.add(x);
+  for (const a of ANIMALS) need.add(a.name);
+  assert.ok(need.size > 800, need.size); assert.deepEqual([...need].filter(k => !(k in EN)), []);
+  const holes = s => (s.match(/\{\d?\}/g) ?? []).length; for (const [k, v] of Object.entries(EN)) assert.equal(holes(k), holes(v), k);
+  for (const l of [COUNTRIES.map(c => c.name), COUNTRIES.map(c => c.capital), ANIMALS.map(a => a.name), CLUBS.map(c => c.name)]) assert.equal(new Set(l.map(x => translate('en', x))).size, l.length);
+  each((g, d, s) => { for (const t of createTasks(g.id, d, s)) assert.equal(new Set(t.options.map(o => translate('en', o))).size, 4, t.options.join()); }, QUIZ, 400);
+  assert.equal(translate('en', ['Level ', ' erreicht!'], [7]), 'Level 7 reached!'); assert.equal(translate('de', 'Punkte§Muster'), 'Punkte'); assert.equal(translate('en', 'Punkte§Muster'), 'Dots');
+});

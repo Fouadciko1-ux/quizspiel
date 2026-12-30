@@ -1,4 +1,5 @@
 // Ablauf eines Duells: Vorstellung → Countdown → Spiel → Ergebnis.
+import { tr, num } from './i18n.js';
 import { Clock } from './core/clock.js';
 import { scoreMatch, decide } from './core/scoring.js';
 import { createTasks } from './games/tasks.js';
@@ -27,7 +28,7 @@ export class Duel {
     const { root, game, rival, player } = this, clock = this.#clock;
     root.innerHTML = `<div class="duel" style="--g:${game.color}">
       <header class="hud"><div class="side me ${player.cardClass}" style="${player.cardStyle}">${avatar(player.avatar)}<div><span class="who"></span><b class="pts" id="pts-me">0</b></div></div>
-        <button class="mid" id="btn-pause" aria-label="Pause"><b id="mid-text"></b>${icon('pause')}</button>
+        <button class="mid" id="btn-pause" aria-label="${tr('Pause')}"><b id="mid-text"></b>${icon('pause')}</button>
         <div class="side opp">${avatar(rival.avatar)}<div><span class="who">${rival.name}</span><b class="pts" id="pts-opp">0</b></div></div></header>
       <div class="tug" aria-hidden="true"><i></i><span class="pips"></span></div>
       <main class="stage"></main>
@@ -46,7 +47,7 @@ export class Duel {
     const prepared = this.opponent.ready && Promise.all(this.images ?? []).then(list => this.#gone ? null : this.opponent.ready(list.flatMap((img, i) => (img ? [] : [i]))));
     await clock.wait(2100);
     if (prepared) {
-      $('.splash-rule').insertAdjacentHTML('beforeend', `<small>Warte auf ${rival.name} …</small>`);
+      $('.splash-rule').insertAdjacentHTML('beforeend', `<small>${tr`Warte auf ${rival.name} …`}</small>`);
       const bad = await prepared; if (this.#gone) return;
       this.images = this.images?.map((img, i) => (bad.has(i) ? Promise.resolve(null) : img));
     }
@@ -54,7 +55,7 @@ export class Duel {
       cover.className = 'cover count'; cover.style.cssText = ''; cover.innerHTML = `<strong>${n}</strong>`; play('tick'); buzz(10);
       await clock.wait(650);
     }
-    cover.innerHTML = '<strong class="go">Los!</strong>'; play('go'); await clock.wait(420); cover.remove();
+    cover.innerHTML = `<strong class="go">${tr('Los!')}</strong>`; play('go'); await clock.wait(420); cover.remove();
 
     await VIEWS[game.mode](this.#context());
     if (this.#gone) return;
@@ -71,7 +72,7 @@ export class Duel {
   #context() {
     const self = this; let lastPoints = 0, gain = 0;
     const pts = { me: this.el.querySelector('#pts-me'), opp: this.el.querySelector('#pts-opp') }, bar = this.el.querySelector('.tug i'), pips = this.el.querySelector('.pips');
-    const bump = (el, v) => { const t = v.toLocaleString('de-DE'); if (el.textContent === t) return; el.textContent = t; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    const bump = (el, v) => { const t = num(v); if (el.textContent === t) return; el.textContent = t; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     return this.ctx = {
       stage: this.stage, tasks: this.tasks, clock: this.#clock, opponent: this.opponent, gameId: this.game.id, oppName: this.rival.name, oppId: this.rival.avatar, images: this.images, onOpp: null,
       log(ev) { self.#logs.me.push(ev); self.opponent.send(ev); },
@@ -90,8 +91,8 @@ export class Duel {
     if (this.#gone || !this.el || this.#clock.paused) return;
     const online = this.opponent.online;
     if (online) { if (this.el.querySelector('.pause-menu')) return; } else { this.#clock.pause(); this.el.classList.add('paused'); }
-    this.el.insertAdjacentHTML('beforeend', `<div class="cover pause-menu" role="dialog" aria-label="Pause"><strong>${online ? 'Aufgeben?' : 'Pause'}</strong>${online ? '<p>Online gibt es keine Pause. Das Duell läuft weiter.</p>' : ''}
-      <button class="btn yellow" data-p="go">${icon('play')}Weiterspielen</button>${online ? '' : '<button class="btn" data-p="new">Neu starten</button>'}<button class="btn" data-p="quit">Duell verlassen</button></div>`);
+    this.el.insertAdjacentHTML('beforeend', `<div class="cover pause-menu" role="dialog" aria-label="${tr('Pause')}"><strong>${online ? tr('Aufgeben?') : tr('Pause')}</strong>${online ? `<p>${tr('Online gibt es keine Pause. Das Duell läuft weiter.')}</p>` : ''}
+      <button class="btn yellow" data-p="go">${icon('play')}${tr('Weiterspielen')}</button>${online ? '' : `<button class="btn" data-p="new">${tr('Neu starten')}</button>`}<button class="btn" data-p="quit">${tr('Duell verlassen')}</button></div>`);
     const menu = this.el.lastElementChild;
     menu.onclick = e => {
       const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return; play('tap');

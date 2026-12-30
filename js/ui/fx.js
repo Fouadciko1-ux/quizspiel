@@ -1,3 +1,4 @@
+import { num } from '../i18n.js';
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLORS = ['#ff3b4e', '#2747ff', '#ffd12e', '#1fcfc4', '#ff6fb5', '#fff'];
 
@@ -24,7 +25,7 @@ export function confetti(host, amount = 130) {
   };
   requestAnimationFrame(frame);
 }
-export function countUp(el, to, ms = 700, format = n => n.toLocaleString('de-DE')) {
+export function countUp(el, to, ms = 700, format = num) {
   if (calm() || !to) { el.textContent = format(to); return; }
   const t0 = performance.now();
   const f = now => { const p = Math.min(1, (now - t0) / ms); el.textContent = format(Math.round(to * (1 - (1 - p) ** 3))); if (p < 1 && el.isConnected) requestAnimationFrame(f); };

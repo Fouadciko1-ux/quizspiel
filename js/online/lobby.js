@@ -7,6 +7,7 @@
 //   play   { id, ready, at, log, prog, left }  Stand im laufenden Duell (siehe friend.js)
 // Auf der eigenen Webseite treffen sich Geräte über einen Code (net.js), auf claude.ai über die Seite selbst.
 // Alles, was von anderen kommt, wird vor der Verwendung geprüft.
+import { tr } from '../i18n.js';
 import { ALL_GAMES, gameById, diffById, SECONDS } from '../games/catalog.js';
 import { createTasks } from '../games/tasks.js';
 import { hashString } from '../core/rng.js';
@@ -15,7 +16,7 @@ import { openRoom, newCode, cleanCode, configured } from './net.js';
 
 const AVOID_MAX = 40, JOIN_WAIT = 12000;
 const isId = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
-export const cleanName = x => (typeof x === 'string' ? x : '').replace(/[^\p{L}\p{N} ._!?-]/gu, '').trim().slice(0, 14) || 'Freund';
+export const cleanName = x => (typeof x === 'string' ? x : '').replace(/[^\p{L}\p{N} ._!?-]/gu, '').trim().slice(0, 14) || tr('Freund');
 export const cleanAvatar = x => (AVATARS.some(([id]) => id === x) ? x : AVATARS[0][0]);
 export function cleanSetup(s) {
   if (!s || !gameById(s.gameId) || !diffById(s.difficulty) || !Number.isInteger(s.seed) || s.seed < 0) return null;
@@ -49,7 +50,7 @@ export class Lobby {
   async #enter(code) {
     this.leave(); const turn = ++this.#turn;
     this.code = code; this.status = 'connecting';
-    try { const room = await openRoom(code); if (turn !== this.#turn) { room.leave(); return false; } this.#room = room; } catch { if (turn === this.#turn) { this.leave(); this.onNote('Der Online-Dienst ist gerade nicht erreichbar.'); } return false; }
+    try { const room = await openRoom(code); if (turn !== this.#turn) { room.leave(); return false; } this.#room = room; } catch { if (turn === this.#turn) { this.leave(); this.onNote(tr('Der Online-Dienst ist gerade nicht erreichbar.')); } return false; }
     this.#attach(); return true;
   }
   /** Raum verlassen. Auf claude.ai bleibt man im gemeinsamen Treffpunkt. */
@@ -60,9 +61,9 @@ export class Lobby {
   }
   /** Mit einem Code beitreten */
   async seek(text) {
-    const code = cleanCode(text); if (!code) return this.onNote('Der Code hat 5 Zeichen. Schau noch einmal nach.');
+    const code = cleanCode(text); if (!code) return this.onNote(tr('Der Code hat 5 Zeichen. Schau noch einmal nach.'));
     const entering = code === this.code && this.connected ? true : this.#enter(code); this.seeking = code; this.onChange();
-    this.#seekTimer = setTimeout(() => { const ok = this.connected; this.leave(); this.onChange(); this.onNote(ok ? `Zu ${code} gibt es gerade kein offenes Duell.` : 'Keine Verbindung zum Online-Dienst.'); }, JOIN_WAIT);
+    this.#seekTimer = setTimeout(() => { const ok = this.connected; this.leave(); this.onChange(); this.onNote(ok ? tr`Zu ${code} gibt es gerade kein offenes Duell.` : tr('Keine Verbindung zum Online-Dienst.')); }, JOIN_WAIT);
     if (await entering) this.#tick();
   }
   get connected() { return !!this.#room?.connected(); }
@@ -88,9 +89,9 @@ export class Lobby {
     setup = cleanSetup(setup);
     this.#set({ id: newId(), setup, check: checkOf(setup), re, with: null }, null); this.#tick(); }
   join(offer) {
-    if (offer.check !== undefined && offer.check !== checkOf(offer.setup)) return this.#fail('Ihr habt verschiedene Versionen von Quick Duel. Bitte aktualisiert beide das Spiel.');
+    if (offer.check !== undefined && offer.check !== checkOf(offer.setup)) return this.#fail(tr('Ihr habt verschiedene Versionen von Quick Duel. Bitte aktualisiert beide das Spiel.'));
     this.#set(null, { to: offer.peer, id: offer.id, setup: offer.setup });
-    this.#joinTimer = setTimeout(() => this.#fail('Keine Antwort. Versuch es noch einmal.'), JOIN_WAIT);
+    this.#joinTimer = setTimeout(() => this.#fail(tr('Keine Antwort. Versuch es noch einmal.')), JOIN_WAIT);
     this.#tick();
   }
   cancel() { if (this.mine.open || this.mine.join) this.#set(null, null); }
@@ -99,7 +100,7 @@ export class Lobby {
   #tick() {
     if (this.seeking) { const o = this.offers()[0]; if (o) { clearTimeout(this.#seekTimer); this.seeking = null; return this.join(o); }
       const missing = this.others().map(p => p.presence.open?.setup?.gameId).find(id => ALL_GAMES.some(g => g.id === id) && !gameById(id));
-      if (missing) return this.#fail(`„${ALL_GAMES.find(g => g.id === missing).name}“ gibt es in der App nicht. Bitte deinen Freund, ein anderes Minispiel zu wählen.`); }
+      if (missing) return this.#fail(tr`„${ALL_GAMES.find(g => g.id === missing).name}“ gibt es in der App nicht. Bitte deinen Freund, ein anderes Minispiel zu wählen.`); }
     const { open, join } = this.mine, me = this.#me;
     if (open && !open.with && me) {
       const guest = this.others().find(p => p.presence.join?.to === me && p.presence.join.id === open.id);
@@ -112,8 +113,8 @@ export class Lobby {
       if (twin) return this.join(twin);
     } else if (join && this.active !== join.id) {
       const host = this.peer(join.to), o = host?.presence.open;
-      if (o?.id !== join.id) this.#fail('Das Duell gibt es nicht mehr.');
-      else if (o.with && o.with !== me) this.#fail('Da war schon jemand schneller.');
+      if (o?.id !== join.id) this.#fail(tr('Das Duell gibt es nicht mehr.'));
+      else if (o.with && o.with !== me) this.#fail(tr('Da war schon jemand schneller.'));
       else if (o.with) return this.#start({ id: join.id, setup: join.setup, foe: this.info(host) });
     }
     this.onChange();

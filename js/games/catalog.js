@@ -1,6 +1,8 @@
 // Verzeichnis der Minispiele. Ein neues Spiel braucht: Eintrag hier,
 // Generator in tasks.js und (falls der Modus neu ist) Ansicht, Wertung und Gegnerverhalten.
+import { tr } from '../i18n.js';
 import { HIDDEN } from '../config.js';
+const texts = o => { for (const k of ['name', 'short', 'rule', 'note', 'unit', 'text']) if (o[k]) o[k] = tr(o[k]); return o; };
 export const ALL_GAMES = [
   { id: 'laender', mode: 'quiz', name: 'Länder erraten', icon: 'flag', color: '#1f55ff', short: 'Erkenne die Flagge',
     rule: 'Sieh dir die Flagge an und tippe auf das richtige Land.', note: '10 Flaggen aus allen 195 Staaten der Welt. Schnelle richtige Antworten geben mehr Punkte, falsche geben keine.', unit: 'Antwortzeit' },
@@ -12,12 +14,12 @@ export const ALL_GAMES = [
     rule: 'Sieh dir das Vereinslogo an und tippe auf den richtigen Verein.', note: '10 Logos aus der ganzen Welt, ohne Namen und Kürzel. Mittel: bekannte Vereine. Schwer: auch zweite Ligen. Extrem: Experten.', unit: 'Antwortzeit' },
   { id: 'memory', mode: 'memory', name: 'Gedächtnis', icon: 'brain', color: '#8a35e0', short: 'Merke die Folge',
     rule: 'Merke dir, welche Farben aufleuchten. Tippe sie in derselben Reihenfolge an.', note: '4 Runden mit immer längeren Folgen. Schnelles Nachtippen gibt Extrapunkte.', unit: 'Zeit pro Feld' },
-];
+].map(texts);
 export const GAMES = ALL_GAMES.filter(g => !HIDDEN.includes(g.id));
 export const gameById = id => GAMES.find(g => g.id === id);
 // Zufall ist kein eigenes Spiel: Erst beim Start wird eines der anderen gezogen.
-export const RANDOM = { id: 'zufall', name: 'Zufall', icon: 'dice', color: '#1b1642',
-  rule: 'Lass dich überraschen! Erst beim Start erfährst du, welches Minispiel kommt.', note: 'Jedes Mal ist ein anderes Spiel dran, nie zweimal hintereinander dasselbe.' };
+export const RANDOM = texts({ id: 'zufall', name: 'Zufall', icon: 'dice', color: '#1b1642',
+  rule: 'Lass dich überraschen! Erst beim Start erfährst du, welches Minispiel kommt.', note: 'Jedes Mal ist ein anderes Spiel dran, nie zweimal hintereinander dasselbe.' });
 export const CHOICES = [...GAMES, RANDOM];
 export const choiceById = id => CHOICES.find(g => g.id === id);
 
@@ -25,9 +27,9 @@ export const DIFFS = [
   { id: 'medium', name: 'Mittel', bot: 'Volta', text: 'Bekanntes und Kniffliges gemischt, solider Gegner', xp: 1.3 },
   { id: 'hard', name: 'Schwer', bot: 'Omega', text: 'Blitzschnell, knifflige Aufgaben', xp: 1.6 },
   { id: 'extreme', name: 'Extrem', bot: 'Inferno', text: 'Fast unschlagbar, vor allem seltene Aufgaben', xp: 2 },
-];
+].map(texts);
 export const diffById = id => DIFFS.find(d => d.id === id);
 // Die frühere Stufe „Einfach“ steht noch in alten Bestenlisten
-export const diffName = id => diffById(id)?.name ?? 'Einfach';
+export const diffName = id => diffById(id)?.name ?? tr('Einfach');
 // Bedenkzeit pro Quizfrage in Sekunden, vor dem Duell wählbar
 export const SECONDS = { min: 10, max: 20, start: 10 };

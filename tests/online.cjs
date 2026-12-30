@@ -37,11 +37,11 @@ function realtime(ws, page) {
   });
 }
 (async () => {
-  const b = await chromium.launch(LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}), ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1 });
+  const b = await chromium.launch(LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}), ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, locale: 'de-DE' });
   const errors = [];
   const config = (online, hidden = '') => fs.readFileSync(__dirname + '/../js/config.js', 'utf8').replace(/ONLINE = \{.*\};/, () => `ONLINE = ${online};`).replace('HIDDEN = []', `HIDDEN = [${hidden}]`);
-  const open = async (name, room = true, hidden = '') => {
-    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
+  const open = async (name, room = true, hidden = '', where = ctx) => {
+    const p = await where.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
     if (!room) await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: config("{ url: '', key: '', site: '' }") }));
     if (room && LIVE) p.on('websocket', ws => ws.on('socketerror', e => console.log(name, 'socket:', e)));
     else if (room && NET) { await p.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: config("{ url: 'https://test.supabase.co', key: 'k', site: '' }", hidden) })); await p.routeWebSocket(/test\.supabase\.co/, ws => realtime(ws, p)); }
@@ -63,9 +63,20 @@ function realtime(ws, page) {
     const t = setInterval(() => { const pads = document.querySelector('.pads'); if (!pads) { if (round) { clearInterval(t); done(); } return; }
       if (pads.dataset.mode === 'watch') { if (!/Merke/.test(document.querySelector('#mem-text').textContent)) return; if (mode === 'play') seq = []; mode = 'watch'; const l = pads.querySelector('.lit')?.dataset.pad ?? null; if (l !== last && l !== null) seq.push(l); last = l; }
       else if (mode === 'watch') { mode = 'play'; const s = round++ === failAt ? [seq[0], (+seq[1] + 1) % 4 === +seq[1] ? 0 : (+seq[1] + 1) % 4] : seq; last = null; s.forEach((k, i) => setTimeout(() => tap(pads.querySelector(`[data-pad="${k}"]`)), 250 + i * 260)); } }, 15); }), failAt);
-  const result = p => p.waitForSelector('.result', { timeout: 40000 }).then(() => p.waitForTimeout(1600)).then(() => p.evaluate(() => ({ head: document.querySelector('h1').textContent, pts: [...document.querySelectorAll('.duelist strong')].map(e => e.textContent), names: [...document.querySelectorAll('.duelist b')].map(e => e.textContent) })));
+  const result = p => p.waitForSelector('.result', { timeout: 40000 }).then(() => p.waitForTimeout(1600)).then(() => p.evaluate(() => ({ head: document.querySelector('h1').textContent, pts: [...document.querySelectorAll('.duelist strong')].map(e => e.textContent.replace(/[.,]/g, '')), names: [...document.querySelectorAll('.duelist b')].map(e => e.textContent) })));
   const mirrored = (a, b) => { assert.deepEqual(a.pts, [...b.pts].reverse(), 'gleiche Punkte auf beiden Geräten'); assert.deepEqual(a.names, [...b.names].reverse()); };
 
+  // Deutsch gegen Englisch (nur NET=1): gleiche Fragen, jeder in seiner Sprache
+  if (PART === 'sprachen') {
+    const en = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, locale: 'en-US' });
+    const { translate } = await import('../js/i18n.js');
+    for (const game of ['staedte', 'tiere']) {
+      const A = await open('Mia'), B = await open('Tom', true, '', en); await pair(A, B, game);
+      const [x, y] = await Promise.all([answers(A, i => i % 2 === 0, 700), answers(B, i => i % 3 !== 0, 1100)]);
+      assert.deepEqual(x.map(s => s.split('|').map(o => translate('en', o)).join('|')), y); assert.notDeepEqual(x, y);
+      const [r, s] = await Promise.all([result(A), result(B)]); mirrored(r, s); assert.equal(r.head, 'Verloren'); assert.equal(s.head, 'You win!'); await shot(B, 'englisch-' + game); console.log(game, y[0], r); await A.close(); await B.close();
+    }
+  }
   // Webseite gegen App: In der App fehlt ein Minispiel, oder die Inhalte sind verschieden alt
   if (PART === 'versionen') {
     const A = await open('Mia'), B = await open('Tom', true, "'vereine'");

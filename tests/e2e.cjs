@@ -1,7 +1,7 @@
 // Spielt alle Minispiele im echten Browser. Aufruf: node tests/e2e.cjs [Zielordner]
 // Einzelne Teile (parallel startbar): PART=iphone:laender,memory  oder  PART=sonder  oder  PART=menue
 const { chromium, devices } = require('playwright');
-const out = process.argv[2], URL = process.env.URL || 'http://localhost:8080/';
+const out = process.argv[2], LOCALE = process.env.LOCALE || 'de-DE', URL = process.env.URL || 'http://localhost:8080/';
 const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'memory'], errors = [];
 const ok = (c, m) => { if (!c) { errors.push(m); console.log('FEHLER', m); } };
 
@@ -14,7 +14,7 @@ const bot = (slip) => {
     if (document.querySelector('.cover')) return;
     const pads = document.querySelector('.pads');
     if (pads) {
-      if (pads.dataset.mode === 'watch') { if (!/Merke/.test(document.querySelector('#mem-text').textContent)) return; if (mode === 'play') seq = []; mode = 'watch'; const l = pads.querySelector('.lit')?.dataset.pad ?? null; if (l !== lastLit && l !== null) seq.push(l); lastLit = l; }
+      if (pads.dataset.mode === 'watch') { if (!/Merke|Watch/.test(document.querySelector('#mem-text').textContent)) return; if (mode === 'play') seq = []; mode = 'watch'; const l = pads.querySelector('.lit')?.dataset.pad ?? null; if (l !== lastLit && l !== null) seq.push(l); lastLit = l; }
       else if (mode === 'watch') { mode = 'play'; const s = seq; lastLit = null; s.forEach((k, i) => setTimeout(() => tap(pads.querySelector(`[data-pad="${k}"]`)), 250 + i * 260)); }
       return;
     }
@@ -30,11 +30,13 @@ const bot = (slip) => {
   loop();
 };
 async function page(b, dev, extra = {}) {
-  const c = await b.newContext({ ...dev, locale: 'de-DE', ...extra }), p = await c.newPage();
+  const c = await b.newContext({ ...dev, locale: LOCALE, ...extra }), p = await c.newPage();
   p.on('pageerror', e => errors.push('JS: ' + e.message)); p.on('console', m => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && errors.push('Konsole: ' + m.text()));
   await p.goto(URL); await p.waitForSelector('.home'); return p;
 }
-const noScroll = async (p, n) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.screen,.body,.duel,.stage')].every(e => e.scrollWidth <= e.clientWidth + 1)), n + ': zu breit');
+// Auf Englisch darf kein deutscher Text übrig sein
+const german = p => LOCALE === 'de-DE' ? null : p.evaluate(async () => { const { EN } = await import('/js/data/en.js'), hits = []; const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) { const s = w.currentNode.data.trim(), k = w.currentNode.parentElement; if (k.closest('script,.who,[data-lang]')) continue; if (/[„ß]|\b(der|die|das|und|ist|nicht|noch|von|mit|dein|Punkte)\b/.test(s) || (EN[s] && EN[s] !== s && !Object.values(EN).includes(s))) hits.push(s); } for (const e of document.querySelectorAll('[aria-label],[title],[alt],[placeholder]')) for (const a of ['aria-label', 'title', 'alt', 'placeholder']) { const s = e.getAttribute(a); if (s && EN[s] && EN[s] !== s) hits.push(s); } return hits.length ? hits.slice(0, 5).join(' / ') : null; });
+const noScroll = async (p, n) => { const g = await german(p); ok(!g, n + ': deutsch: ' + g); return ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.screen,.body,.duel,.stage')].every(e => e.scrollWidth <= e.clientWidth + 1)), n + ': zu breit'); };
 const shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
 
 async function match(p, game, diff, tag, slip) {
@@ -74,16 +76,16 @@ async function match(p, game, diff, tag, slip) {
   await p.evaluate(() => { location.hash = 'spielen'; }); await p.waitForTimeout(300); await shot(p, 'klein-setup'); await p.tap('[data-pick=staedte]'); await p.tap('[data-diff=hard]'); await p.tap('[data-act=start]'); await p.waitForSelector('.cover', { state: 'detached' });
   await p.waitForSelector('.answer'); await p.waitForTimeout(400); await noScroll(p, 'klein Quiz'); await shot(p, 'klein-staedte');
   await p.tap('#btn-pause'); await p.keyboard.press('1'); const a = await p.innerText('.stage'); await p.waitForTimeout(11000); ok(a === await p.innerText('.stage'), 'Pause hält an'); await shot(p, 'klein-pause');
-  await p.tap('[data-p=go]'); await p.waitForSelector('.ask[data-r=bad]', { timeout: 15000 }); ok(/Zeit abgelaufen/.test(await p.innerText('.ask')), 'Zeitlimit greift'); await p.waitForTimeout(300); await shot(p, 'klein-zeit');
+  await p.tap('[data-p=go]'); await p.waitForSelector('.ask[data-r=bad]', { timeout: 15000 }); ok(/Zeit abgelaufen|Time’s up/.test(await p.innerText('.ask')), 'Zeitlimit greift'); await p.waitForTimeout(300); await shot(p, 'klein-zeit');
   await p.waitForFunction(() => document.querySelector('#mid-text').textContent === '2/10'); await p.waitForSelector('.answer'); await p.keyboard.press('b'); ok(await p.locator('.answer').nth(1).evaluate(b => b.classList.contains('mine')), 'Taste B wählt Antwort B');
-  await p.waitForSelector('.result', { timeout: 140000 }); ok(/Verloren/.test(await p.innerText('h1')), 'untätig = verloren'); await p.waitForTimeout(1900); await shot(p, 'klein-ergebnis');
+  await p.waitForSelector('.result', { timeout: 140000 }); ok(/Verloren|You lose/.test(await p.innerText('h1')), 'untätig = verloren'); await p.waitForTimeout(1900); await shot(p, 'klein-ergebnis');
   }
   // Bedenkzeit wählen, alte Spielstände mit der Stufe „Einfach“
   if (!part || part === 'zeit') {
-  const c = await b.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errors.push('JS: ' + e.message));
+  const c = await b.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, locale: LOCALE }), p = await c.newPage(); p.on('pageerror', e => errors.push('JS: ' + e.message));
   await p.addInitScript(() => { if (!localStorage.getItem('quick-duel-v1')) localStorage.setItem('quick-duel-v1', JSON.stringify({ v: 1, xp: 300, games: 3, points: 900, last: { game: 'staedte', diff: 'easy' }, best: { 'staedte:easy': { score: 900 } }, top: [{ game: 'staedte', diff: 'easy', score: 900, opp: 1, out: 'win', at: 1 }] })); });
   await p.goto(URL); await p.waitForSelector('.home');
-  await p.tap('[data-go=rangliste]'); await p.tap('[data-board=best]'); ok(/Einfach/.test(await p.innerText('.ranks')), 'alter Eintrag lesbar');
+  await p.tap('[data-go=rangliste]'); await p.tap('[data-board=best]'); ok(/Einfach|Easy/.test(await p.innerText('.ranks')), 'alter Eintrag lesbar');
   await p.evaluate(() => { location.hash = 'spielen'; }); await p.waitForSelector('.setup'); ok(await p.locator('.bot').count() === 3, 'drei Stufen'); ok(await p.locator('[data-diff=medium][aria-pressed=true]').count() === 1, 'Mittel gewählt');
   await p.fill('#set-seconds', '20'); ok(await p.innerText('.secs output') === '20 s', 'Anzeige 20 s'); await noScroll(p, 'Zeitwahl'); await p.locator('.secs').scrollIntoViewIfNeeded(); await shot(p, 'klein-zeitwahl');
   await p.tap('[data-pick=memory]'); ok(await p.locator('.secs').count() === 0, 'Gedächtnis ohne Zeitwahl'); await p.tap('[data-pick=staedte]'); ok(await p.inputValue('#set-seconds') === '20', 'Wahl gemerkt');
@@ -91,6 +93,12 @@ async function match(p, game, diff, tag, slip) {
   await c.close();
   }
   // Revanche abbrechen, Zufall, Tagesaufgaben, Bildnachweise, Zurücksetzen
+  if (!part || part === 'sprache') {
+  const p = await page(b, { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }), other = LOCALE === 'de-DE' ? ['en', 'PLAY', 'Settings', 'Player', 'imprint'] : ['de', 'SPIELEN', 'Einstellungen', 'Spieler', 'impressum'];
+  await p.tap('[data-go=einstellungen]'); await noScroll(p, 'Sprachwahl'); await shot(p, 'klein-sprache'); await p.tap(`[data-lang=${other[0]}]`); await p.waitForFunction(l => document.documentElement.lang === l, other[0]); await p.waitForSelector('.settings');
+  ok(await p.innerText('h1') === other[2], 'Einstellungen umgestellt'); await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); ok((await p.innerText('.btn.red.big')).trim() === other[1], 'Menü umgestellt'); ok((await p.innerText('.lvl')).includes(other[3]), 'Standardname folgt der Sprache');
+  await p.reload(); await p.waitForSelector('.home'); ok((await p.innerText('.btn.red.big')).trim() === other[1], 'Sprache bleibt nach Neuladen'); await p.tap('.legal a'); await p.waitForURL('**/' + other[4] + '.html'); ok(await p.locator('[data-operator]').innerText().then(t => t.includes('Bielefeld')), 'Impressum gefüllt');
+  }
   if (!part || part === 'menue') {
   const p = await page(b, { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
   await p.tap('[data-go=spielen]'); await p.tap('[data-act=start]'); await p.waitForTimeout(400); await p.tap('#btn-pause', { force: true }).catch(() => {}); await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); await p.waitForTimeout(4500); ok(await p.locator('.home').count() === 1, 'Duell sauber beendet');
