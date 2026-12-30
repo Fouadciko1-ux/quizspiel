@@ -67,7 +67,8 @@ Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade k
 ## 5. Bilder (Ordner `store/`)
 | Datei | Wofür |
 |---|---|
-| `iphone-6.9/` (1290 × 2796) | App Store, iPhone |
+| `iphone-mittel/` (1206 × 2622) | App Store, „iPhone mit Dynamic Island (mittleres Display)“, das Pflichtfeld |
+| `iphone-6.9/` (1290 × 2796) | App Store, großes iPhone (freiwillig, über „Medienverwaltung“) |
 | `ipad-13/` (2064 × 2752) | App Store, iPad |
 | `android/` (1080 × 1920) | Play Store, Handy |
 | `play-icon-512.png`, `play-grafik-1024x500.png` | Play Store |

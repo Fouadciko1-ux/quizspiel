@@ -1,8 +1,8 @@
 // Macht die Store-Bilder aus der App-Fassung. Erst „npm run www“, dann www/ auf Port 8090 bereitstellen:
-//   (cd www && python3 -m http.server 8090) &   node art/screenshots.cjs
+//   (cd www && python3 -m http.server 8090) &   node art/screenshots.cjs [Ordner]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '../store/'), URL = 'http://localhost:8090/';
-const SIZES = [['iphone-6.9', 430, 932, 3, .84], ['ipad-13', 1032, 1376, 2, .8], ['android', 360, 640, 3, .84]];
+const SIZES = [['iphone-mittel', 402, 874, 3, .84], ['iphone-6.9', 430, 932, 3, .84], ['ipad-13', 1032, 1376, 2, .8], ['android', 360, 640, 3, .84]].filter(s => !process.argv[2] || s[0] === process.argv[2]);
 const STATE = { v: 1, name: 'Mia', avatar: 'funke', xp: 5200, games: 64, wins: 41, points: 98400, correct: 420, last: { game: 'laender', diff: 'medium' } };
 const quiz = (game, seed) => async p => {
   await p.evaluate(s => { Math.random = () => s; }, seed);
