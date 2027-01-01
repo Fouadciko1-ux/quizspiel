@@ -225,7 +225,7 @@ export function applyMatch(prev, r, now = new Date()) {
 
 /** Merkt sich die zuletzt gezeigten Motive (älteste zuerst), damit sie sich nicht ständig wiederholen. */
 // Im Fußball-Quiz gibt es viel mehr Fragen als Flaggen oder Tiere, also merkt es sich auch mehr
-export const recentMax = id => ({ fussball: 400, vergleich: 200, autos: 300, marken: 200, spieler: 30, unterschied: 7 }[id] ?? 80);
+export const recentMax = id => ({ fussball: 400, vergleich: 200, autos: 300, marken: 200, spieler: 60, unterschied: 7 }[id] ?? 80);
 export function remember(state, gameId, ids) {
   const old = (state.recent[gameId] ?? []).filter(id => !ids.includes(id));
   state.recent[gameId] = [...old, ...ids].slice(-recentMax(gameId));
