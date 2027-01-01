@@ -10,7 +10,7 @@ import { cleanCode } from './online/net.js';
 import { ONLINE } from './config.js';
 import { FriendOpponent } from './online/friend.js';
 import { fmtMs, recap } from './games/views.js';
-import { avatar, icon } from './ui/art.js';
+import { avatar, gameArt, icon, symbol } from './ui/art.js';
 import { confetti, countUp } from './ui/fx.js';
 import { play, music, setAudio } from './core/audio.js';
 
@@ -30,9 +30,9 @@ function rewardArt(r) {
   if (r.kind === 'avatar') return avatar(r.id);
   if (r.kind === 'design') { const c = card(r.id, 'glatt'); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
   if (r.kind === 'pattern') { const c = card(S.design, r.id); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
-  return `<span class="medal">${icon(r.kind === 'star' ? 'star' : 'flag')}</span>`;
+  return `<span class="prize">${symbol(r.kind === 'star' ? 'medal' : 'trophy')}</span>`;
 }
-const chooser = id => `<div class="choose">${CHOICES.map(x => `<button class="pick" style="--g:${x.color}" data-pick="${x.id}" aria-pressed="${x.id === id}">${icon(x.icon)}<span>${x.name}</span></button>`).join('')}</div>`;
+const chooser = id => `<div class="choose">${CHOICES.map(x => `<button class="pick" style="--g:${x.color}" data-pick="${x.id}" aria-pressed="${x.id === id}">${gameArt(x.id)}<span>${x.name}</span></button>`).join('')}</div>`;
 const secsRow = g => g.mode === 'memory' ? '' : `<label class="row secs" for="set-seconds"><span><b>${tr('Zeit pro Frage')}</b></span><input type="range" id="set-seconds" data-set="seconds" min="${SECONDS.min}" max="${SECONDS.max}" step="1" value="${S.settings.seconds}"><output for="set-seconds">${S.settings.seconds} s</output></label>`;
 const kindLabel = r => r.kind === 'star' ? tr('Auszeichnung') : P.KINDS[r.kind].label;
 
@@ -42,7 +42,7 @@ const SCREENS = {
     const l = level(), c = card(), daily = P.dailyStatus(S), done = daily.filter(t => t.done).length, next = P.nextReward(l.level);
     return `<div class="screen home">
       <section class="hero"><div class="half left ${c.cls}" style="${c.style}"></div><div class="half right"></div>
-        <h1>Quick Duel</h1><div class="fighter a">${avatar(S.avatar, 'happy')}</div><div class="fighter b">${avatar(S.last.diff)}</div><span class="hero-bolt">${icon('bolt')}</span></section>
+        <h1>Quick Duel</h1><div class="fighter a">${avatar(S.avatar, 'happy')}</div><div class="fighter b">${avatar(S.last.diff)}</div><span class="hero-bolt">${symbol('bolt')}</span></section>
       <div class="home-side">
         <section class="status" aria-label="${tr('Dein Fortschritt')}">
           <div class="lvl"><span class="lvl-badge"><small>Level</small>${l.level}</span><div><b>${esc(S.name)}</b>${xpBar(l)}<small>${tr`${num(l.need - l.into)} XP bis Level ${l.level + 1}`}</small></div>
@@ -50,9 +50,9 @@ const SCREENS = {
           <dl><div><dt>${tr('Siege')}</dt><dd>${num(S.wins)}</dd></div><div><dt>${tr('Punkte')}</dt><dd>${num(S.points)}</dd></div><div><dt>${tr('Belohnungen')}</dt><dd>${P.unlockedCount(l.level)}</dd></div></dl>
         </section>
         <button class="btn red big" data-go="spielen">${icon('play')}${tr('SPIELEN')}</button>
-        <button class="btn yellow friend" data-go="online">${icon('user')}<span>${tr('MIT FREUND SPIELEN')}<small id="friend-note">${friendNote()}</small></span></button>
-        <nav class="menu"><button class="btn" data-go="minispiele">${icon('grid')}${tr('MINISPIELE')}</button><button class="btn" data-go="profil">${icon('user')}${tr('MEIN PROFIL')}</button>
-          <button class="btn" data-go="rangliste">${icon('trophy')}${tr('RANGLISTE')}</button><button class="btn" data-go="einstellungen">${icon('gear')}${tr('EINSTELLUNGEN')}</button></nav>
+        <button class="btn yellow friend" data-go="online">${symbol('friends')}<span>${tr('MIT FREUND SPIELEN')}<small id="friend-note">${friendNote()}</small></span></button>
+        <nav class="menu"><button class="btn" data-go="minispiele">${symbol('tiles')}${tr('MINISPIELE')}</button><button class="btn" data-go="profil">${symbol('user')}${tr('MEIN PROFIL')}</button>
+          <button class="btn" data-go="rangliste">${symbol('trophy')}${tr('RANGLISTE')}</button><button class="btn" data-go="einstellungen">${symbol('gear')}${tr('EINSTELLUNGEN')}</button></nav>
         <button class="daily-link" data-act="daily"><span>${tr('Tagesaufgaben')}</span><span class="ticks">${daily.map(t => `<i class="${t.done ? 'on' : ''}">${t.done ? icon('check') : ''}</i>`).join('')}</span><b>${done}/3</b></button>
         <p class="legal"><a href="${page('impressum')}">${tr('Impressum')}</a><a href="${page('datenschutz')}">${tr('Datenschutz')}</a><a href="${page('datenschutz')}#cookies">${tr('Cookies')}</a></p>
       </div></div>`;
@@ -75,11 +75,11 @@ const SCREENS = {
     if (lobby.status === 'off') return `<div class="screen online">${back}<div class="body"><div class="empty">${avatar(S.avatar, 'sad')}<h2>${tr('Online geht hier gerade nicht')}</h2>
       <p>${tr('Öffne das Spiel über den Link auf claude.ai und melde dich dort an. Deinen Freund musst du vorher über „Teilen“ mit seiner E-Mail-Adresse einladen.')}</p></div></div>
       <footer class="actions"><button class="btn red big" data-go="spielen">${tr('Gegen den Computer')}</button></footer></div>`;
-    if (lobby.codes && (open || join || lobby.seeking)) return `<div class="screen online">${back}<div class="body"><div class="empty wait"><div class="versus">${avatar(S.avatar, 'happy')}${icon('bolt')}<span class="ask-mark">?</span></div>
+    if (lobby.codes && (open || join || lobby.seeking)) return `<div class="screen online">${back}<div class="body"><div class="empty wait"><div class="versus">${avatar(S.avatar, 'happy')}${symbol('bolt')}<span class="ask-mark">?</span></div>
       <h2 role="status">${open && lobby.status === 'on' ? tr('Warte auf deinen Freund …') : tr('Verbinde …')}</h2>${open ? `<p>${gameById(open.setup.gameId).name}, ${diffById(open.setup.difficulty).name}</p><div class="codebox"><small>${tr('Dein Code')}</small><strong>${lobby.code}</strong></div>
       <button class="btn yellow" data-act="invite">${tr('Link schicken')}</button><p class="hint">${tr('Dein Freund öffnet den Link oder gibt den Code unter „Mit Freund spielen“ ein. Lass diese Seite so lange offen.')}</p>` : ''}</div></div>
       <footer class="actions"><button class="btn big" data-act="unhost">${tr('Abbrechen')}</button></footer></div>`;
-    if (open || join) return `<div class="screen online">${back}<div class="body"><div class="empty wait"><div class="versus">${avatar(S.avatar, 'happy')}${icon('bolt')}<span class="ask-mark">?</span></div>
+    if (open || join) return `<div class="screen online">${back}<div class="body"><div class="empty wait"><div class="versus">${avatar(S.avatar, 'happy')}${symbol('bolt')}<span class="ask-mark">?</span></div>
       <h2 role="status">${join ? tr('Verbinde …') : tr('Warte auf deinen Freund …')}</h2>${open ? `<p><b>${gameById(open.setup.gameId).name}, ${diffById(open.setup.difficulty).name}</b></p><p>${tr('Dein Freund öffnet das Spiel, tippt auf „Mit Freund spielen“ und dann bei deinem Namen auf „Beitreten“. Lass diese Seite so lange offen.')}</p>` : ''}</div></div>
       <footer class="actions"><button class="btn big" data-act="unhost">${tr('Abbrechen')}</button></footer></div>`;
     return `<div class="screen setup online">${back}<div class="body">
@@ -94,7 +94,7 @@ const SCREENS = {
     return `<div class="screen">${top(tr('Minispiele'))}<div class="body games">${CHOICES.map(g => {
       const w = S.perGame[g.id] ?? { games: 0, wins: 0 }, v = Math.max(0, ...DIFFS.map(d => S.best[`${g.id}:${d.id}`]?.score ?? 0));
       const stat = g.id === 'zufall' ? tr`Eines der ${GAMES.length} Spiele` : w.games ? v ? tr`${num(w.wins)} von ${num(w.games)} gewonnen, Rekord ${num(v)}` : tr`${num(w.wins)} von ${num(w.games)} gewonnen` : tr('Noch nicht gespielt');
-      return `<button class="game" style="--g:${g.color}" data-play="${g.id}"><span class="game-art">${icon(g.icon)}</span><span class="game-text"><b>${g.name}</b><span>${g.rule}</span><small>${stat}</small></span></button>`; }).join('')}</div></div>`;
+      return `<button class="game" style="--g:${g.color}" data-play="${g.id}"><span class="game-art">${gameArt(g.id)}</span><span class="game-text"><b>${g.name}</b><span>${g.rule}</span><small>${stat}</small></span></button>`; }).join('')}</div></div>`;
   },
   profil() {
     const l = level(), c = card(), stars = P.starsAt(l.level);
@@ -121,7 +121,7 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', tr('Vibration'), tr('Kurzes Brummen bei Treffern und Fehlern')) : ''}
       ${sw('adaptive', tr('Gegner passt sich an'), tr('Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer'))}
       <claude-share hidden class="row share"><b>${tr('Spiel teilen')}</b></claude-share>
-      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.2. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
+      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.3. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
   },
 };
 const TABS = {
@@ -131,7 +131,7 @@ const TABS = {
   pfad: l => `<ol class="path">${P.TRACK.map(r => `<li class="${r.level <= l.level ? 'got' : ''}"><b class="place">${r.level}</b><span class="path-art">${rewardArt(r)}</span><span class="rname">${r.name}<small>${kindLabel(r)}</small></span>${icon(r.level <= l.level ? 'check' : 'lock')}</li>`).join('')}</ol>
     <p class="hint">${tr`Danach geht es endlos weiter: alle ${P.STAR_EVERY} Level gibt es einen Meisterstern für dein Profil.`}</p>`,
   erfolge: () => `<ul class="ach">${P.ACHIEVEMENTS.map(a => { const v = Math.min(a.goal, a.of(S)), got = !!S.ach[a.id];
-    return `<li class="${got ? 'got' : ''}"><span class="medal">${icon(got ? 'star' : 'lock')}</span><div><b>${a.name}</b><span>${a.text}</span>${got || a.goal === 1 ? '' : `<span class="bar"><i style="width:${100 * v / a.goal}%"></i></span><small>${tr`${num(v)} von ${num(a.goal)}`}</small>`}</div><b class="xp">${a.xp} XP</b></li>`; }).join('')}</ul>`,
+    return `<li class="${got ? 'got' : ''}"><span class="${got ? 'prize' : 'medal'}">${got ? symbol('medal') : icon('lock')}</span><div><b>${a.name}</b><span>${a.text}</span>${got || a.goal === 1 ? '' : `<span class="bar"><i style="width:${100 * v / a.goal}%"></i></span><small>${tr`${num(v)} von ${num(a.goal)}`}</small>`}</div><b class="xp">${a.xp} XP</b></li>`; }).join('')}</ul>`,
   zahlen: () => {
     const rate = S.games ? Math.round(100 * S.wins / S.games) + ' %' : '–';
     const facts = [[tr('Duelle'), num(S.games)], [tr('Siege'), num(S.wins)], [tr('Siegquote'), rate], [tr('Beste Serie'), num(S.bestStreak)], [tr('Gelöste Aufgaben'), num(S.correct)], [tr('Fehlerfreie Siege'), num(S.flawless)], [tr('Tagesaufgaben'), num(S.dailyDone)], [tr('Tage in Folge'), num(S.dayStreak)]];
@@ -154,12 +154,12 @@ function showResult(r) {
     <div class="col"><h1>${won ? tr('Gewonnen!') : lost ? tr('Verloren') : tr('Unentschieden')}</h1>
       <div class="podium">${side('me ' + c.cls, S.avatar, S.name, r.me, won)}${side('opp', rival.avatar, rival.name, r.opp, lost)}</div>
       <table class="compare"><tbody>${row('Ø ' + g.unit, fmtMs(r.me.avgMs), fmtMs(r.opp.avgMs))}${row(quiz ? tr('Schnellste Antwort') : tr('Schnellstes Feld'), fmtMs(r.me.bestMs), fmtMs(r.opp.bestMs))}${row(quiz ? tr('Richtig') : tr('Richtige Folgen'), r.me.correct, r.opp.correct)}${row(quiz ? tr('Falsch') : tr('Fehler'), r.me.wrong, r.opp.wrong)}</tbody></table>
-      <p class="record ${p.record ? 'new' : ''}">${icon('trophy')}<span>${p.record ? (p.oldBest == null ? tr('Erster Rekord') : tr('Neuer Rekord!')) : tr('Dein Rekord')}<small>${g.name}, ${d.name}</small></span><b>${rec}</b></p></div>
+      <p class="record ${p.record ? 'new' : ''}">${symbol('trophy')}<span>${p.record ? (p.oldBest == null ? tr('Erster Rekord') : tr('Neuer Rekord!')) : tr('Dein Rekord')}<small>${g.name}, ${d.name}</small></span><b>${rec}</b></p></div>
     <div class="col">
       <section class="gain"><div class="gain-head"><b>Level <span id="lv">${from.level}</span></b><b>+${num(xp)} XP</b></div><span class="bar"><i id="xpbar" style="width:${100 * from.into / from.need}%"></i></span>
         <ul>${p.gains.map(x => `<li><span>${x.label}</span><b>+${x.xp}</b></li>`).join('')}</ul></section>
       ${p.after > p.before ? `<section class="levelup"><h2>${tr`Level ${p.after} erreicht!`}</h2>${p.unlocked.map(u => `<div class="unlock"><span class="path-art">${rewardArt(u)}</span><span class="rname">${u.name}<small>${tr`${kindLabel(u)} freigeschaltet`}</small></span>${u.kind === 'star' ? '' : `<button class="btn small" data-wear="${u.kind}:${u.id}">${tr('Anlegen')}</button>`}</div>`).join('')}</section>` : ''}
-      ${quiz && r.missed.length ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul>${r.missed.map(t => recap(g.id, t)).map(m => `<li>${m.img ? `<img src="${m.img}" alt="">` : icon(g.icon)}<span>${m.lines ? m.lines.map(([n, v, ok]) => (ok ? `<b>${n}: ${v}</b>` : `${n}: ${v}`)).join('<br>') : `${m.title ? `${m.title} ` : ''}<b>${m.answer}</b>`}</span></li>`).join('')}</ul></section>` : ''}
+      ${quiz && r.missed.length ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul>${r.missed.map(t => recap(g.id, t)).map(m => `<li>${m.img ? `<img src="${m.img}" alt="">` : gameArt(g.id)}<span>${m.lines ? m.lines.map(([n, v, ok]) => (ok ? `<b>${n}: ${v}</b>` : `${n}: ${v}`)).join('<br>') : `${m.title ? `${m.title} ` : ''}<b>${m.answer}</b>`}</span></li>`).join('')}</ul></section>` : ''}
     </div></div>
     <footer class="actions"><button class="btn red big" data-act="${r.online ? 'rematch' : 'again'}">${icon('bolt')}${!r.online && S.last.game === 'zufall' ? tr('NÄCHSTER ZUFALL') : tr('REVANCHE')}</button><div class="pairbtn"><button class="btn" data-go="${r.online ? 'online' : 'spielen'}">${tr('Anderes Duell')}</button><button class="btn" data-go="">${tr('Hauptmenü')}</button></div></footer></div>`;
   app.querySelectorAll('[data-count]').forEach(e => countUp(e, +e.dataset.count));
@@ -269,7 +269,7 @@ const ACTS = {
   },
   async credits() {
     const { CREDITS } = await import('./data/credits.js'), { ANIMALS } = await import('./data/animals.js');
-    modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('„Mehr oder Weniger“: Einwohnerzahlen 2025 von der Weltbank (World Development Indicators, CC BY 4.0), Flächen aus dem CIA World Factbook (gemeinfrei).')}</p><p>${tr('Fußball-Quiz: Stand Dezember 2026. Vereins- und Spielernamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Verein oder Verband.')}</p><p>${tr('Schriften: Lilita One und Nunito (SIL Open Font License).')}</p>
+    modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('„Mehr oder Weniger“: Einwohnerzahlen 2025 von der Weltbank (World Development Indicators, CC BY 4.0), Flächen aus dem CIA World Factbook (gemeinfrei).')}</p><p>${tr('Fußball-Quiz: Stand Dezember 2026. Vereins- und Spielernamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Verein oder Verband.')}</p><p>${tr('Schrift: Urbanist (SIL Open Font License).')}</p>
       <button class="btn yellow" data-act="close">${tr('Schließen')}</button><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul>`);
   },
   reset() { modal(`<h2>${tr('Alles löschen?')}</h2><p>${tr('Level, Rekorde und Belohnungen sind dann endgültig weg.')}</p><button class="btn yellow" data-act="close">${tr('Behalten')}</button><button class="btn danger" data-act="reset2">${tr('Endgültig löschen')}</button>`); },

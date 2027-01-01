@@ -71,7 +71,9 @@ Version in `mobile/ios` und `mobile/android` auf 1.1.0 setzen, dann in beiden Be
 > • Football Quiz: over 2,000 questions about clubs, players, transfers and trophies
 > • More or Less: which country has more people, which one is larger?
 
-Neu in dieser Version: „Zwei neue Minispiele: Fußball-Quiz und Mehr oder Weniger.“ / “Two new mini games: Football Quiz and More or Less.”
+Die Oberfläche hat seit Version 2.3 der Webseite 3D-Grafiken. Vor dem Update App-Symbol, Startbild und Store-Bilder (`mobile/art/`) neu erzeugen; `render.cjs` muss dafür auf die Bilder aus `art/` umgestellt werden.
+
+Neu in dieser Version: „Neuer 3D-Look und zwei neue Minispiele: Fußball-Quiz und Mehr oder Weniger.“ / “New 3D look and two new mini games: Football Quiz and More or Less.”
 
 ### Englisch
 Das Spiel gibt es auf Deutsch und Englisch. Die Sprache folgt dem Gerät und lässt sich in den Einstellungen umstellen.

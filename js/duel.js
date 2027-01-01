@@ -5,7 +5,7 @@ import { scoreMatch, decide } from './core/scoring.js';
 import { createTasks } from './games/tasks.js';
 import { gameById, diffById } from './games/catalog.js';
 import { VIEWS, preloadQuiz } from './games/views.js';
-import { avatar, icon } from './ui/art.js';
+import { avatar, gameArt, icon, preloadFigures, symbol } from './ui/art.js';
 import { play, buzz } from './core/audio.js';
 
 /**
@@ -33,8 +33,9 @@ export class Duel {
       <div class="tug" aria-hidden="true"><i></i><span class="pips"></span></div>
       <main class="stage"></main>
       <div class="cover splash"><div class="splash-half a ${player.cardClass}" style="${player.cardStyle}">${avatar(player.avatar, 'happy')}<strong class="who"></strong></div>
-        <div class="splash-half b">${avatar(rival.avatar)}<strong>${rival.name}</strong></div><span class="splash-bolt">${icon('bolt')}</span>
-        <p class="splash-rule"><b>${game.name}</b>${game.rule}</p></div></div>`;
+        <div class="splash-half b">${avatar(rival.avatar)}<strong>${rival.name}</strong></div><span class="splash-bolt">${symbol('bolt')}</span>
+        <p class="splash-rule">${gameArt(game.id)}<span><b>${game.name}</b>${game.rule}</span></p></div></div>`;
+    preloadFigures(player.avatar, rival.avatar);
     root.querySelectorAll('.who').forEach(e => { if (!e.textContent) e.textContent = player.name; });
     this.el = root.firstElementChild;
     const $ = s => this.el.querySelector(s);

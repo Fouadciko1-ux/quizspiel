@@ -32,7 +32,7 @@ const SCENES = [
       const img = (await p.screenshot()).toString('base64');
       const f = await c.newPage(); await f.goto(URL + 'datenschutz.html');
       await f.evaluate(([img, text, color, iw, ih]) => { document.body.innerHTML = `<div style="position:fixed;inset:0;background:${color};overflow:hidden;display:flex;flex-direction:column;align-items:center">
-        <div style="flex:1;display:grid;place-items:center;font:400 ${innerWidth * .082}px/1.05 'Lilita One';color:#fff;text-align:center;padding:0 5%;text-wrap:balance">${text}</div>
+        <div style="flex:1;display:grid;place-items:center;font:400 ${innerWidth * .082}px/1.05 Show;color:#fff;text-align:center;padding:0 5%;text-wrap:balance">${text}</div>
         <img src="data:image/png;base64,${img}" style="flex:none;width:${iw}px;height:${ih}px;border:${innerWidth * .013}px solid #1b1642;border-bottom:0;border-radius:${innerWidth * .07}px ${innerWidth * .07}px 0 0;box-sizing:content-box;margin-bottom:-${ih * .015}px"></div>`; return document.fonts.ready.then(() => document.querySelector('img').decode()); }, [img, text, color, iw, ih]);
       fs.mkdirSync(OUT + name, { recursive: true }); await f.screenshot({ path: `${OUT}${name}/${file}.png` }); await c.close();
     }
