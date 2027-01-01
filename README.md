@@ -32,6 +32,12 @@ Beide Spiele gehören nicht zu älteren App-Fassungen. Online klappt ein Duell n
 ## Automarken und Suchbilder
 **Automarken erraten:** je Foto eine Zeile in `cars.js` (Marke, Modell, Stufe, Ansicht v/h/s), ein Bild in `cars/` und ein Eintrag in `credits-cars.js`. Nur Fotos mit freier Lizenz. `SISTERS` nennt Marken, deren Autos sich zu ähnlich sehen und nie zusammen zur Wahl stehen.
 
+**Marken erkennen:** `brands.js` (Marke, Produktart, Stufe je Foto), Bilder in `marken/`, Nachweise in `credits-brands.js`. Falsche Antworten kommen aus derselben Produktart (`POOL`). Automarken nutzen die Fotos aus `cars/` mit.
+
+**Fußballspieler erkennen:** `players.js` (Kennung = Wikidata-Nummer = Bildname in `spieler/`), Nachweise in `credits-players.js`. Nur Fotos mit freier Lizenz, die eindeutig diesem Spieler zugeordnet sind.
+
+**Solo-Modus:** `js/solo.js`, Ziele in `SOLO` (`catalog.js`), Aufgaben aus `createSolo` (`tasks.js`), Spielstand unter `state.solo` (`progress.js`).
+
 **Finde den Unterschied:** `python suche.py ziel [szene]` (Rohbilder nach `ART_TMP`) rendert ein Grundbild und je Unterschied eine Variante, `python suche_pack.py ziel rohbilder` schneidet daraus `suche/` und `spots.js` mit den Trefferflächen. Ein Duell lost aus, welche Unterschiede links oder rechts stehen. Zahl der Unterschiede und Zeit: `SPOT_ROUNDS` in `tasks.js`.
 
 ## Webseite und Online-Dienst einrichten

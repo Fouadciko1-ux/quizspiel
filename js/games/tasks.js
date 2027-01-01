@@ -1,13 +1,15 @@
 // Aufgabengeneratoren. Nur Daten, keine Oberfläche – so können zwei Geräte
 // mit demselben Startwert dieselben Aufgaben erzeugen.
 import { createRng } from '../core/rng.js';
-import { SECONDS } from './catalog.js';
+import { GAMES, SECONDS, SOLO } from './catalog.js';
 import { COUNTRIES, SAME_FLAG, LOOKALIKE } from '../data/countries.js';
 import { ANIMALS, CONFUSABLE } from '../data/animals.js';
 import { CLUBS, SIMILAR } from '../data/clubs.js';
 import { FOOTBALL, TOPICS } from '../data/football.js';
 import { STATS } from '../data/stats.js';
 import { CARS, MAKES, SISTERS } from '../data/cars.js';
+import { PRODUCTS, RIVALS, TWINS } from '../data/brands.js';
+import { PLAYERS } from '../data/players.js';
 import { SCENES } from '../data/spots.js';
 
 export const QUESTIONS = 10;
@@ -41,7 +43,8 @@ function draw(rng, pool, avoid, mix) {
   while (out.length < QUESTIONS) {
     let x = rng.next(), tier = 1;
     for (const share of mix) { if (x < share || tier === mix.length) break; x -= share; tier++; }
-    const open = pool.filter(p => p.tier === tier && !used.has(p.id)), fresh = open.filter(p => !seen.has(p.id));
+    let open = pool.filter(p => p.tier === tier && !used.has(p.id)); if (!open.length) open = pool.filter(p => !used.has(p.id)); // Stufe aufgebraucht
+    const fresh = open.filter(p => !seen.has(p.id));
     const item = fresh.length ? rng.pick(fresh) : open.sort((p, q) => seen.get(p.id) - seen.get(q.id))[0];
     used.add(item.id); out.push(item);
   }
@@ -170,15 +173,43 @@ function autos(rng, diff, avoid) {
   });
 }
 
+/* ---------- Marken erkennen ---------- */
+const twin = pairs(TWINS);
+function marken(rng, diff, avoid) {
+  const seen = new Map(avoid.map((id, i) => [id, i])), brands = new Set(), kinds = [], out = [];
+  while (out.length < QUESTIONS) {
+    const level = pickLevel(rng, CLUB_MIX[diff]), open = PRODUCTS.filter(p => p.tier === level && !brands.has(p.brand)), fresh = open.filter(p => !seen.has(p.id));
+    // Erst die Produktart (höchstens zweimal dieselbe), dann die Marke, dann das Foto: so bleibt es bunt gemischt
+    let from = fresh.length ? fresh : open.sort((a, b) => seen.get(a.id) - seen.get(b.id)).slice(0, 1); if (!from.length) continue;
+    const often = k => kinds.filter(x => x === k).length, calm = from.filter(p => often(p.kind) < 2); if (calm.length) from = calm;
+    const kind = rng.pick([...new Set(from.map(p => p.kind))]); from = from.filter(p => p.kind === kind);
+    const brand = rng.pick([...new Set(from.map(p => p.brand))]), item = rng.pick(from.filter(p => p.brand === brand)); brands.add(brand); kinds.push(kind); out.push(item);
+  }
+  // Falsche Antworten machen immer dieselbe Art Produkt, sonst wäre die Lösung geschenkt
+  return out.sort((a, b) => a.tier - b.tier).map(p => ({ ...question(rng, p, p.brand, wrongAnswers(p.brand, rng.shuffle(RIVALS[p.kind].filter(b => !twin(b, p.brand))))), tier: Math.min(3, p.tier), level: p.tier }));
+}
+
+/* ---------- Fußballspieler erkennen ---------- */
+function spieler(rng, diff, avoid) {
+  return draw(rng, PLAYERS, avoid, CLUB_MIX[diff]).sort((a, b) => a.tier - b.tier).map(p => {
+    const others = PLAYERS.filter(x => x.id !== p.id), age = x => Math.abs(x.born - p.born);
+    // Ähnlich heißt: gleiche Zeit, dazu gleiche Liga, gleiches Land oder gleiche Position
+    const like = x => (x.ligen.some(l => p.ligen.includes(l)) ? 2 : 0) + (x.land.some(l => p.land.includes(l)) ? 2 : 0) + (x.pos === p.pos ? 1 : 0) + (age(x) <= 4 ? 2 : age(x) <= 9 ? 1 : -2) + (Math.abs(x.tier - p.tier) > 1 ? -1 : 0);
+    const list = others.map(x => ({ x, n: like(x) + rng.next() * (diff === 'medium' ? 4 : 2) })).sort((a, b) => b.n - a.n).map(o => o.x.name);
+    return { ...question(rng, p, p.name, wrongAnswers(p.name, list)), tier: Math.min(3, p.tier), level: p.tier, club: p.club, land: p.land };
+  });
+}
+
 /* ---------- Finde den Unterschied ---------- */
 export const SPOT_ROUNDS = { medium: [[3, 30], [5, 45], [5, 45]], hard: [[7, 60], [7, 60]], extreme: [[10, 90], [10, 90]] }; // Unterschiede, Sekunden
 export const MISS_MS = 3000; // Zeitabzug je Fehltipp
 // Wie gern eine Stufe große (1), mittlere (2) und kleine (3) Unterschiede nimmt
 const SPOT_TIERS = { 3: [1, 0.25, 0], 5: [0.7, 1, 0.35], 7: [0.15, 1, 0.9], 10: [0.03, 0.55, 1] };
-function unterschied(rng, diff, avoid) {
+const unterschied = (rng, diff, avoid) => spotRounds(rng, SPOT_ROUNDS[diff], avoid);
+function spotRounds(rng, rounds, avoid) {
   const seen = new Map(avoid.map((id, i) => [id, i])), scenes = rng.shuffle(SCENES).sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1));
-  return SPOT_ROUNDS[diff].map(([count, seconds], i) => {
-    const scene = scenes[i], like = SPOT_TIERS[count];
+  return rounds.map(([count, seconds], i) => {
+    const scene = scenes[i], like = SPOT_TIERS[count] ?? SPOT_TIERS[count + 1];
     // Gewichtet mischen und der Reihe nach nehmen, was sich nicht gegenseitig überdeckt. Reicht es einmal nicht, neu mischen
     const hides = (a, b) => scene.clash.some(([x, y]) => (x === a.n && y === b.n) || (x === b.n && y === a.n)); let take = [];
     for (let k = 0; k < 40 && take.length < count; k++) {
@@ -188,6 +219,33 @@ function unterschied(rng, diff, avoid) {
   });
 }
 
-const MAKERS = { memory, laender, staedte, tiere, vereine, fussball, vergleich, autos, unterschied };
+const MAKERS = { memory, laender, staedte, tiere, vereine, fussball, vergleich, autos, marken, spieler, unterschied };
 /** avoid: Motive, die der Spieler zuletzt gesehen hat. Gehört zum Setup, damit ein zweites Gerät dieselben Aufgaben erhält. */
 export const createTasks = (gameId, diff, seed, avoid = [], seconds = SECONDS.start) => MAKERS[gameId](createRng(seed), diff, avoid).map(t => ({ limit: seconds * 1000, ...t }));
+
+/* ---------- Solo-Herausforderung ---------- */
+const SOLO_SPOTS = [3, 3, 4, 5, 5, 6, 7, 7, 9, 10], SOLO_MEMORY = [3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8];
+const isQuiz = id => !['memory', 'unterschied'].includes(id);
+/** n Quizaufgaben in Blöcken zu 10. Was schon dran war, gilt für den nächsten Block als gesehen. */
+function soloQuiz(rng, game, n, avoid, blocks) {
+  const out = [], seen = [...avoid];
+  for (const diff of blocks) {
+    const ids = new Set(out.map(t => t.id)), part = MAKERS[game](rng, diff, seen).filter(t => !ids.has(t.id)); out.push(...part);
+    for (const t of part) { const k = seen.indexOf(t.id); if (k >= 0) seen.splice(k, 1); seen.push(t.id); }
+    if (out.length >= n) break;
+  }
+  return out.slice(0, n).map(t => ({ game, ...t }));
+}
+/** Alle Aufgaben einer Solo-Herausforderung, von bekannt bis selten. Gleicher Startwert, gleiche Aufgaben: so lässt sich ein Versuch fortsetzen. */
+export function createSolo(game, seed, avoid = []) {
+  const rng = createRng(seed), n = SOLO[game].count, memo = len => { const pads = len < 5 ? 4 : 6, seq = []; while (seq.length < len) { const k = rng.int(0, pads - 1); if (seq.at(-1) !== k) seq.push(k); } return { game: 'memory', id: seq.join(''), seq, pads, step: len < 5 ? 560 : 480 }; };
+  const spots = (rounds, avoid) => spotRounds(rng, rounds.map(c => [c, 0]), avoid).map(t => ({ game: 'unterschied', ...t }));
+  if (game === 'memory') return SOLO_MEMORY.map(memo);
+  if (game === 'unterschied') return spots(SOLO_SPOTS, avoid);
+  if (game === 'zufall') { // alle Quizspiele reihum, dazu zwei Farbfolgen und zwei Suchbilder
+    const games = rng.shuffle(GAMES.map(g => g.id).filter(isQuiz)), each = Math.ceil((n - 4) / games.length);
+    const quiz = games.map(g => soloQuiz(rng, g, each, avoid, ['medium', 'medium'])), rows = Array.from({ length: each }, (_, k) => rng.shuffle(quiz.map(q => q[k]))).flat().slice(0, n - 4);
+    const [a, b] = spots([3, 5], []); [[5, memo(4)], [12, a], [19, memo(5)], [26, b]].forEach(([at, t]) => rows.splice(at, 0, t)); return rows;
+  }
+  return soloQuiz(rng, game, n, avoid, ['medium', 'medium', 'medium', 'hard', 'hard', 'medium', 'hard', 'medium', 'hard', 'extreme', 'hard', 'extreme', 'extreme', 'extreme']).sort((a, b) => (a.level ?? a.tier) - (b.level ?? b.tier));
+}

@@ -1,7 +1,7 @@
 // Fortschritt: XP, Level, Belohnungen, Tagesaufgaben, Erfolge. Ohne Oberfläche.
 import { tr } from '../i18n.js';
 import { createRng, hashString } from './rng.js';
-import { GAMES, SECONDS, diffById, gameById, choiceById } from '../games/catalog.js';
+import { CHOICES, GAMES, SECONDS, SOLO, diffById, gameById, choiceById, medalSteps } from '../games/catalog.js';
 
 export const AVATARS = [
   ['funke', 'Funke'], ['mieze', 'Mieze'], ['bruno', 'Bruno'], ['quak', 'Quak'], ['buh', 'Buh'], ['hoppel', 'Hoppel'],
@@ -44,6 +44,38 @@ export const STAR_EVERY = 3;
 export const starsAt = level => Math.max(0, Math.floor((level - LAST_TRACK_LEVEL) / STAR_EVERY));
 export const TOTAL_ITEMS = Object.values(KINDS).reduce((n, k) => n + k.list.length, 0);
 
+/* ---------- Belohnungen aus dem Solo-Modus. Sie stehen nicht im Belohnungspfad, der bleibt, wie er war ---------- */
+// Titel: je geschaffter Herausforderung. Farben: für 1, 4 und alle geschafften Herausforderungen
+const SOLO_TITLES = Object.entries({ laender: 'Flaggenmeister', staedte: 'Hauptstadtmeister', tiere: 'Tiermeister', vereine: 'Vereinsmeister', fussball: 'Fußballmeister', vergleich: 'Weltmeister im Schätzen', autos: 'Automeister',
+  marken: 'Markenmeister', spieler: 'Scout des Jahres', unterschied: 'Meisterdetektiv', memory: 'Elefantengedächtnis', zufall: 'Alleswisser' }).filter(([g]) => choiceById(g)).map(([game, name]) => ({ kind: 'title', id: 'solo-' + game, name: tr(name), game }));
+const SOLO_DESIGNS = [['polar', 'Polarlicht', '#16d9b4', '#5b2bd9', '#fff', 1], ['rubin', 'Rubin', '#ff2d6f', '#7a0650', '#fff', 4], ['diamant', 'Diamant', '#c9f6ff', '#5aa9ff', '#1b1642', CHOICES.length]];
+TITLES.push(...SOLO_TITLES.map(t => [t.id, t.name])); DESIGNS.push(...SOLO_DESIGNS.map(([id, name, a, b, on]) => [id, tr(name), a, b, on]));
+export const SOLO_REWARDS = [...SOLO_TITLES, ...SOLO_DESIGNS.map(([id, name, , , , need]) => ({ kind: 'design', id, name: tr(name), need }))];
+export const soloReward = (kind, id) => SOLO_REWARDS.find(r => r.kind === kind && r.id === id);
+export const soloOf = (s, game) => s.solo.games[game] ?? { best: 0, points: 0, done: 0, correct: 0, tries: 0 };
+export const soloDone = s => CHOICES.filter(g => soloOf(s, g.id).done).length;
+const soloGot = (s, r) => (r.game ? soloOf(s, r.game).done > 0 : soloDone(s) >= r.need);
+export const isOpen = (s, kind, id) => { const r = soloReward(kind, id); return r ? soloGot(s, r) : levelInfo(s.xp).level >= unlockLevel(kind, id); };
+export const soloRewardCount = s => SOLO_REWARDS.filter(r => soloGot(s, r)).length;
+/** Medaillen nach bester Serie: 0 keine, 1 Bronze, 2 Silber, 3 Gold */
+export const medalOf = (game, best) => medalSteps(game).filter(n => best >= n).length;
+/** Jede richtige Antwort zählt mehr, je länger die Serie schon ist */
+export const soloPoints = streak => 100 * streak + 5 * streak * (streak - 1);
+
+/** Verbucht einen beendeten Solo-Versuch. Duell-Siege, Punkte, Rekorde und Tagesaufgaben bleiben unberührt. */
+export function applySolo(prev, { game, streak }, now = new Date()) {
+  const s = structuredClone(prev), old = soloOf(prev, game), won = streak >= SOLO[game].count, before = levelInfo(prev.xp).level, had = SOLO_REWARDS.filter(r => soloGot(prev, r));
+  const best = Math.max(old.best, streak), m0 = medalOf(game, old.best), m1 = medalOf(game, best);
+  s.solo.games[game] = { best, points: Math.max(old.points, soloPoints(streak)), done: old.done + won, correct: old.correct + streak, tries: old.tries + 1 }; delete s.solo.runs[game];
+  const gains = []; if (streak) gains.push({ label: tr('Richtige Antworten'), xp: streak * 2 });
+  [[tr('Bronze'), 40], [tr('Silber'), 100], [tr('Gold§Medaille'), 300]].forEach(([label, xp], k) => { if (k >= m0 && k < m1) gains.push({ label: tr`Medaille: ${label}`, xp }); });
+  if (won && old.done) gains.push({ label: tr('Herausforderung geschafft'), xp: 150 });
+  s.xp += gains.reduce((n, g) => n + g.xp, 0); const after = levelInfo(s.xp).level, unlocked = TRACK.filter(t => t.level > before && t.level <= after);
+  for (let k = starsAt(before) + 1; k <= starsAt(after); k++) unlocked.push({ kind: 'star', name: tr`${k}. Meisterstern`, level: LAST_TRACK_LEVEL + k * STAR_EVERY });
+  s.updatedAt = now.getTime();
+  return { state: s, gains, before, after, unlocked, rewards: SOLO_REWARDS.filter(r => soloGot(s, r) && !had.includes(r)), won, record: streak > old.best, oldBest: old.best, medal: m1 > m0 ? m1 : 0 };
+}
+
 export function unlockLevel(kind, id) { return TRACK.find(r => r.kind === kind && r.id === id)?.level ?? 1; }
 export const unlockedCount = level => TOTAL_ITEMS - TRACK.filter(r => r.level > level).length + starsAt(level);
 export function nextReward(level) {
@@ -64,6 +96,7 @@ export const newState = (epoch = 0) => ({
   v: 1, epoch, updatedAt: 0, name: tr('Spieler'), avatar: 'funke', design: 'blau', pattern: 'glatt', title: 'neuling',
   xp: 0, points: 0, games: 0, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0, correct: 0, flawless: 0, hardWins: 0, extremeWins: 0, friendGames: 0, friendWins: 0,
   perGame: {}, best: {}, ach: {}, top: [], adapt: {}, recent: {}, dailyDone: 0, dayStreak: 0, lastDay: '', daily: null,
+  solo: { games: {}, runs: {} }, soloRecent: {},
   last: { game: 'laender', diff: 'medium' },
   settings: { music: 0.6, sound: 0.8, vibrate: true, adaptive: true, seconds: SECONDS.start },
 });
@@ -116,6 +149,8 @@ export const ACHIEVEMENTS = [
   ['fuss100', 'Fußballprofessor', 'Beantworte 100 Fußballfragen richtig', 100, s => solved(s, 'fussball'), 150],
   ['mehr100', 'Weltvermesser', 'Vergleiche 100 Länderpaare richtig', 100, s => solved(s, 'vergleich'), 150],
   ['auto100', 'Autokenner', 'Erkenne 100 Automarken', 100, s => solved(s, 'autos'), 150],
+  ['marke100', 'Trendsetter', 'Erkenne 100 Marken', 100, s => solved(s, 'marken'), 150],
+  ['spieler100', 'Talentspäher', 'Erkenne 100 Fußballspieler', 100, s => solved(s, 'spieler'), 150],
   ['diff100', 'Adlerauge', 'Finde 100 Unterschiede', 100, s => solved(s, 'unterschied'), 150],
   ['quiz10', 'Volle Punktzahl', 'Beantworte 10 von 10 Quizfragen richtig', 10, s => Math.max(0, ...GAMES.filter(g => g.mode === 'quiz').map(g => s.perGame[g.id]?.most ?? 0)), 200],
   ['clean1', 'Fehlerfrei', 'Gewinne ohne einen Fehler', 1, s => s.flawless, 50],
@@ -190,7 +225,7 @@ export function applyMatch(prev, r, now = new Date()) {
 
 /** Merkt sich die zuletzt gezeigten Motive (älteste zuerst), damit sie sich nicht ständig wiederholen. */
 // Im Fußball-Quiz gibt es viel mehr Fragen als Flaggen oder Tiere, also merkt es sich auch mehr
-export const recentMax = id => ({ fussball: 400, vergleich: 200, autos: 300, unterschied: 7 }[id] ?? 80);
+export const recentMax = id => ({ fussball: 400, vergleich: 200, autos: 300, marken: 200, spieler: 30, unterschied: 7 }[id] ?? 80);
 export function remember(state, gameId, ids) {
   const old = (state.recent[gameId] ?? []).filter(id => !ids.includes(id));
   state.recent[gameId] = [...old, ...ids].slice(-recentMax(gameId));
@@ -219,6 +254,7 @@ export function mergeStates(a, b) {
   const m = structuredClone(newer);
   for (const k of ['xp', 'points', 'games', 'wins', 'losses', 'draws', 'bestStreak', 'correct', 'flawless', 'hardWins', 'extremeWins', 'friendGames', 'friendWins', 'dailyDone', 'perGame', 'best', 'ach']) m[k] = max(newer[k], older[k], k);
   if (newer.daily && older.daily?.date === newer.daily.date) m.daily = max(newer.daily, older.daily);
+  m.solo = { games: max(newer.solo.games, older.solo.games), runs: newer.solo.runs };
   const seen = new Set();
   m.top = [...newer.top, ...older.top].filter(t => !seen.has(t.at) && seen.add(t.at)).sort((x, y) => y.score - x.score).slice(0, 20);
   return m;
@@ -230,6 +266,10 @@ export function reviveState(raw) {
   const s = { ...base, ...raw, settings: { ...base.settings, ...raw.settings }, last: { ...base.last, ...raw.last } };
   for (const k of Object.keys(base)) if (typeof base[k] === 'number' && !Number.isFinite(s[k])) s[k] = base[k];
   for (const k of ['perGame', 'best', 'ach', 'adapt', 'recent']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+  if (!s.soloRecent || typeof s.soloRecent !== 'object') s.soloRecent = {};
+  const solo = s.solo && typeof s.solo === 'object' ? s.solo : {}; s.solo = { games: {}, runs: {} }; // fehlt in älteren Spielständen
+  for (const [id, g] of Object.entries(solo.games ?? {})) if (g && typeof g === 'object') s.solo.games[id] = Object.fromEntries(['best', 'points', 'done', 'correct', 'tries'].map(k => [k, Number.isFinite(g[k]) ? g[k] : 0]));
+  for (const [id, r] of Object.entries(solo.runs ?? {})) if (choiceById(id) && Number.isInteger(r?.at) && r.at > 0 && r.at < SOLO[id].count && Array.isArray(r.avoid)) s.solo.runs[id] = r;
   if (!Array.isArray(s.top)) s.top = [];
   s.top = s.top.filter(t => gameById(t?.game));
   for (const k of Object.keys(s.recent)) if (!Array.isArray(s.recent[k])) delete s.recent[k];

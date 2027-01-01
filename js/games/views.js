@@ -12,8 +12,8 @@ import { STATS_YEAR } from '../data/stats.js';
 export const fmtMs = ms => ms == null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
 /* ================= Gedächtnis ================= */
-const PAD_COLORS = ['#ff3b4e', '#2747ff', '#ffc800', '#13a34a', '#ff7fc4', '#1fcfc4'];
-const PAD_NAMES = [tr('Rot'), tr('Blau'), tr('Gelb'), tr('Grün'), tr('Pink'), tr('Türkis')];
+export const PAD_COLORS = ['#ff3b4e', '#2747ff', '#ffc800', '#13a34a', '#ff7fc4', '#1fcfc4'];
+export const PAD_NAMES = [tr('Rot'), tr('Blau'), tr('Gelb'), tr('Grün'), tr('Pink'), tr('Türkis')];
 export async function memory(ctx) {
   const { stage, tasks, clock, opponent, oppName } = ctx, count = tasks[0].pads;
   stage.innerHTML = `<div class="memory"><div class="prompt"><strong id="mem-text"></strong>
@@ -64,33 +64,35 @@ export async function memory(ctx) {
 }
 
 /* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine, Autos, Fußball, Vergleich ================= */
-const QUIZ = {
+export const QUIZ = {
   laender: { dir: 'flags', ask: tr('Welches Land ist das?'), alt: tr('Flagge des gesuchten Landes') },
   staedte: { dir: 'flags', ask: tr('Wie heißt die Hauptstadt?'), alt: tr('Flagge des Landes') },
   tiere: { dir: 'animals', ask: tr('Welches Tier ist das?'), alt: tr('Foto des gesuchten Tieres') },
   vereine: { dir: 'clubs', ask: tr('Welcher Verein ist das?'), alt: tr('Logo des gesuchten Vereins') },
   autos: { dir: 'cars', ask: tr('Welche Automarke ist das?'), alt: tr('Foto des gesuchten Autos') },
+  marken: { dir: 'marken', ask: tr('Welche Marke ist das?'), alt: tr('Foto des gesuchten Produkts') },
+  spieler: { dir: 'spieler', ask: tr('Welcher Fußballer ist das?'), alt: tr('Foto des gesuchten Spielers') },
   fussball: { text: true, ask: tr('Tippe auf die richtige Antwort') },
   vergleich: { text: true, ask: tr('Tippe auf das richtige Land') },
 };
-const LEVELS = [tr('Leicht'), tr('Mittel'), tr('Schwer'), tr('Experte')];
+export const LEVELS = [tr('Leicht'), tr('Mittel'), tr('Schwer'), tr('Experte')];
 const flag = id => `flags/${id}.webp`;
-export const quizImage = (gameId, id) => `${QUIZ[gameId].dir}/${id}.webp`;
+export const quizImage = (gameId, id) => `${id.includes('/') ? '' : QUIZ[gameId].dir + '/'}${id}.webp`;
 
 /* ---------- Mehr oder Weniger: echte Werte anzeigen ---------- */
 const round = (n, digits) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const METRIC = {
+export const METRIC = {
   pop: { topic: tr('Einwohner'), source: tr`Einwohnerzahlen ${STATS_YEAR}, Weltbank`, text: n => tr`${n >= 1e6 ? tr`${round(n / 1e6, n < 1e7 ? 2 : 1)} Mio.` : round(Math.round(n / 100) * 100, 0)} Einwohner (${STATS_YEAR})` },
   area: { topic: tr('Fläche'), source: tr('Fläche mit Binnengewässern'), text: n => tr`${round(n, 0)} km²` },
   density: { topic: tr('Einwohner pro km²'), source: tr`Einwohner pro km², Stand ${STATS_YEAR}`, text: n => tr`${round(n, n < 20 ? 1 : 0)} pro km²` },
 };
-const factOf = (task, k) => METRIC[task.by].text(task.values[k]);
+export const factOf = (task, k) => METRIC[task.by].text(task.values[k]);
 /** Zeile für „Zum Merken“ im Ergebnis: Bild und Text */
 export function recap(gameId, task) {
   if (task.values) return { img: flag(task.flags[task.options.indexOf(task.answer)]), lines: task.options.map((o, k) => [tr(o), factOf(task, k), o === task.answer]) };
-  return { img: gameId === 'fussball' ? null : quizImage(gameId, task.id), title: task.title && tr(task.title) + (gameId === 'fussball' ? '' : ':'), answer: tr(task.answer) + (task.model ? ' ' + task.model : '') };
+  return { img: gameId === 'fussball' ? null : quizImage(gameId, task.id), title: task.title && tr(task.title) + (gameId === 'fussball' ? '' : ':'), answer: tr(task.answer) + (task.model ? ' ' + task.model : task.club ? ', ' + task.club : '') };
 }
-const LETTERS = 'ABCD';
+export const LETTERS = 'ABCD';
 
 /** Startet das Laden aller Bilder eines Duells (schon während der Vorstellung). */
 export const preloadQuiz = (gameId, tasks) => tasks.map(t =>
@@ -162,10 +164,10 @@ export async function quiz(ctx) {
     if (task.values) buttons.forEach((b, k) => { b.querySelector('.fact').textContent = factOf(task, k); });
     if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${portrait(oppId)}</em>`);
     state.textContent = opp.ok ? tr`${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? tr`${oppName}: Zeit abgelaufen` : tr`${oppName}: falsch`;
-    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : task.model ? `${tr(task.answer)} ${task.model}` : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
+    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : task.model ? `${tr(task.answer)} ${task.model}` : task.club ? `${tr(task.answer)}, ${task.club}` : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
     ask.dataset.r = me.ok ? 'ok' : 'bad';
     if (me.ok) { play('good', 3); floatText(stage, '+' + quizPoints(me)); buzz(20); } else { play('bad'); buzz([60, 40, 60]); }
-    await clock.wait(task.note || task.values ? 2900 : me.ok ? (task.model ? 1900 : 1500) : 2100);
+    await clock.wait(task.note || task.values ? 2900 : me.ok ? (task.model || task.club ? 1900 : 1500) : 2100);
     delete ask.dataset.r; list.classList.remove('solved');
   }
   removeEventListener('keydown', onKey);

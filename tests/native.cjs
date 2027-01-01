@@ -21,10 +21,10 @@ const fake = saved => {
   assert.ok(await did(p, 'SplashScreen', 'hide'), 'Startbild weg');
   await p.tap('[data-act=daily]'); await back(p); assert.equal(await p.locator('.veil').count(), 0, 'Zurück schließt Fenster');
   await p.tap('[data-go=einstellungen]'); await p.waitForSelector('#set-vibrate'); await back(p); assert.equal(await p.locator('.home').count(), 1, 'Zurück zum Menü'); assert.equal(await did(p, 'App', 'minimizeApp'), 0);
-  await p.tap('[data-go=spielen]'); await p.tap('[data-act=start]'); await p.waitForSelector('.answer', { timeout: 15000 });
+  await p.tap('[data-go=modus]'); await p.tap('.mode[data-go=spielen]'); await p.tap('[data-act=start]'); await p.waitForSelector('.answer', { timeout: 15000 });
   await back(p); assert.equal(await p.locator('.pause-menu').count(), 1, 'Zurück pausiert'); await back(p); assert.equal(await p.locator('.pause-menu').count(), 0, 'Zurück spielt weiter');
   await p.tap('.answer[data-ok="1"]'); await p.waitForSelector('.ask[data-r=ok]', { timeout: 15000 }); assert.ok(await did(p, 'Haptics', 'impact') >= 4, 'Vibration');
-  await back(p); await p.tap('[data-p=quit]'); await back(p); await p.waitForSelector('.home'); await back(p); assert.equal(await did(p, 'App', 'minimizeApp'), 1, 'im Hauptmenü in den Hintergrund');
+  await back(p); await p.tap('[data-p=quit]'); await p.waitForSelector('.duel', { state: 'detached' }); await back(p); await p.waitForSelector('.modes'); await back(p); await p.waitForSelector('.home'); await back(p); assert.equal(await did(p, 'App', 'minimizeApp'), 1, 'im Hauptmenü in den Hintergrund');
   await p.evaluate(() => navigator.share({ title: 't', text: 'x', url: 'https://example.com' })); assert.equal(await did(p, 'Share', 'share'), 1); assert.ok(await did(p, 'Preferences', 'set') > 0, 'Spielstand gesichert');
   // Browser-Speicher vom System geleert: Der Stand kommt aus dem App-Speicher zurück
   p = await open({ 'quick-duel-v1': JSON.stringify({ v: 1, name: 'Mia', games: 7, wins: 5, points: 4321, xp: 900 }) });

@@ -13,21 +13,20 @@ const [W, H] = SIZE, ZOOM = 2.2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)
 /** Lädt Grundbild und Ausschnitte; null, sobald eines fehlt (dann zählt das Bild für niemanden) */
 export const preloadSpots = tasks => tasks.map(t => Promise.all([`suche/${t.id}.webp`, ...t.spots.map(s => `suche/${t.id}-${s.n}.webp`)].map(src => loadImage(src))).then(all => all.every(Boolean) && all));
 
-function paint(canvas, task, side, [base, ...patches]) {
+export function paint(canvas, task, side, [base, ...patches]) {
   canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'); if (task.flip) { g.translate(W, 0); g.scale(-1, 1); }
   g.drawImage(base, 0, 0, W, H); task.spots.forEach((s, k) => { if (s.side === side) g.drawImage(patches[k], ...s.box); });
 }
 /** Trefferfläche im gezeigten Bild (bei Spiegelung umgerechnet) */
-const area = (task, { hit: [x, y, w, h] }) => ({ x: task.flip ? W - x - w : x, y, w, h });
+export const area = (task, { hit: [x, y, w, h] }) => ({ x: task.flip ? W - x - w : x, y, w, h });
 
-export async function spot(ctx) {
-  const { stage, tasks, clock, opponent, oppName, images } = ctx;
-  stage.innerHTML = `<div class="spot"><div class="spot-head"><div class="trail"><span>${tr('Du')}</span><i class="dots" data-side="me"></i><span>${oppName}</span><i class="dots" data-side="opp"></i></div><b class="secs-left" aria-hidden="true"></b></div>
-    <span class="fuse"><i></i></span><div class="panes">${[0, 1].map(k => `<div class="pane" data-pane="${k}"><div class="view"><canvas role="img" aria-label="${k ? tr('Rechtes Bild') : tr('Linkes Bild')}"></canvas><div class="marks"></div></div></div>`).join('')}</div>
-    <div class="spot-foot"><p class="ask" role="status"></p><button class="lens" aria-pressed="false" aria-label="${tr('Bilder vergrößern')}">${icon('zoom')}</button></div></div>`;
-  const $ = s => stage.querySelector(s), panes = [...stage.querySelectorAll('.pane')], views = panes.map(p => p.firstElementChild), marks = views.map(v => v.lastElementChild), ask = $('.ask'), bar = $('.fuse i'), secs = $('.secs-left'), lens = $('.lens');
-  const say = (big, small = '') => { ask.innerHTML = '<b></b><span></span>'; ask.firstChild.textContent = big; ask.lastChild.textContent = small; };
-  const fill = (side, len, n, over) => { $(`.dots[data-side=${side}]`).innerHTML = Array.from({ length: len }, (_, k) => `<i class="${k < n ? 'on' : over ? 'bad' : ''}"></i>`).join(''); };
+/** Zielmitten für die Tests */
+export const centers = task => JSON.stringify(task.spots.map(d => { const a = area(task, d); return [(a.x + a.w / 2) / W, (a.y + a.h / 2) / H]; }));
+/** Was wurde getroffen? Kleine Ziele bekommen rundherum Platz, damit man sie mit dem Finger trifft (mindestens 44 Punkte breit) */
+export const hitsAt = (task, found, x, y, s) => task.spots.map((d, k) => { const a = area(task, d), px = Math.max(10, 22 * s - a.w / 2), py = Math.max(10, 22 * s - a.h / 2); return { k, a, in: x > a.x - px && x < a.x + a.w + px && y > a.y - py && y < a.y + a.h + py, far: Math.hypot(x - a.x - a.w / 2, y - a.y - a.h / 2) }; }).filter(h => h.in).sort((p, q) => found.has(p.k) - found.has(q.k) || p.far - q.far);
+/** Tippen, Ziehen und Vergrößern in den beiden Bildern. onTap(fn) meldet Treffer in Bildpunkten, mark zeichnet Kreise, reset räumt auf */
+export function touchPanes(panes, lens) {
+  const views = panes.map(p => p.firstElementChild), marks = views.map(v => v.lastElementChild);
   let tap = () => {}, zoom = 1, at = [0, 0];
 
   /* ---------- Vergrößern: Lupe, zwei Finger oder Mausrad; beide Bilder bewegen sich gemeinsam ---------- */
@@ -50,16 +49,28 @@ export async function spot(ctx) {
     pane.addEventListener('wheel', e => { e.preventDefault(); scaleTo(zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), ...local(e)); }, { passive: false });
   });
   const mark = (a, cls, only) => marks.forEach((m, k) => { if (only !== undefined && k !== only) return; const r = Math.max(a.w, a.h, 52) + 26, el = document.createElement('i'); el.className = cls; el.style.cssText = `left:${(a.x + a.w / 2) / W * 100}%;top:${(a.y + a.h / 2) / H * 100}%;width:${r / W * 100}%`; m.append(el); if (cls === 'miss') setTimeout(() => el.remove(), 700); });
+  return { mark, onTap: fn => { tap = fn ?? (() => {}); }, reset(all = true) { if (all) marks.forEach(m => m.replaceChildren()); zoom = 1; at = [0, 0]; place(); } };
+}
+
+export async function spot(ctx) {
+  const { stage, tasks, clock, opponent, oppName, images } = ctx;
+  stage.innerHTML = `<div class="spot"><div class="spot-head"><div class="trail"><span>${tr('Du')}</span><i class="dots" data-side="me"></i><span>${oppName}</span><i class="dots" data-side="opp"></i></div><b class="secs-left" aria-hidden="true"></b></div>
+    <span class="fuse"><i></i></span><div class="panes">${[0, 1].map(k => `<div class="pane" data-pane="${k}"><div class="view"><canvas role="img" aria-label="${k ? tr('Rechtes Bild') : tr('Linkes Bild')}"></canvas><div class="marks"></div></div></div>`).join('')}</div>
+    <div class="spot-foot"><p class="ask" role="status"></p><button class="lens" aria-pressed="false" aria-label="${tr('Bilder vergrößern')}">${icon('zoom')}</button></div></div>`;
+  const $ = s => stage.querySelector(s), panes = [...stage.querySelectorAll('.pane')], views = panes.map(p => p.firstElementChild), ask = $('.ask'), bar = $('.fuse i'), secs = $('.secs-left'), lens = $('.lens');
+  const say = (big, small = '') => { ask.innerHTML = '<b></b><span></span>'; ask.firstChild.textContent = big; ask.lastChild.textContent = small; };
+  const fill = (side, len, n, over) => { $(`.dots[data-side=${side}]`).innerHTML = Array.from({ length: len }, (_, k) => `<i class="${k < n ? 'on' : over ? 'bad' : ''}"></i>`).join(''); };
+  const { mark, reset, onTap } = touchPanes(panes, lens);
 
   for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i], n = task.spots.length, found = new Set();
-    ctx.setRound(i, tasks.length); ctx.react(); fill('me', n, 0); fill('opp', n, 0); marks.forEach(m => m.replaceChildren()); zoom = 1; at = [0, 0]; place(); stage.firstElementChild.dataset.wait = ''; say(tr('Bild wird geladen …'));
+    ctx.setRound(i, tasks.length); ctx.react(); fill('me', n, 0); fill('opp', n, 0); reset(); stage.firstElementChild.dataset.wait = ''; say(tr('Bild wird geladen …'));
     const img = await images[i];
     await opponent.sync?.(i);
     if (!stage.isConnected) break;
     if (!img) { say(tr('Bild fehlt'), tr('Dieses Bild zählt für niemanden.')); await clock.wait(1500); continue; }
     if (clock.paused) await clock.wait(0);
-    views.forEach((v, k) => paint(v.firstElementChild, task, k, img)); $('.panes').dataset.hits = JSON.stringify(task.spots.map(d => { const a = area(task, d); return [(a.x + a.w / 2) / W, (a.y + a.h / 2) / H]; })); delete stage.firstElementChild.dataset.wait;
+    views.forEach((v, k) => paint(v.firstElementChild, task, k, img)); $('.panes').dataset.hits = centers(task); delete stage.firstElementChild.dataset.wait;
     const todo = () => say(tr`Finde ${n} Unterschiede`, tr`${found.size} von ${n}`); todo();
 
     const start = clock.now();
@@ -69,16 +80,15 @@ export async function spot(ctx) {
     const finish = () => {
       if (me) return;
       const all = found.size === n; me = { i, found: found.size, misses, done: all, ms: all ? Math.min(task.limit, Math.round(used())) : task.limit };
-      clock.cancel(timeout); tap = () => {}; fill('me', n, found.size, true); ctx.log(me); ctx.refresh();
+      clock.cancel(timeout); onTap(); fill('me', n, found.size, true); ctx.log(me); ctx.refresh();
       if (all) { say(tr('Alle gefunden!'), opp ? '' : tr`${oppName} sucht noch …`); play('good', 4); floatText(stage, '+' + spotPoints(task, me)); buzz([20, 40, 20]); }
       else { say(tr('Zeit abgelaufen'), tr`${found.size} von ${n} gefunden`); play('bad'); buzz([60, 40, 60]); }
       if (opp) done(); else opponent.hurry();
     };
     const arm = () => { clock.cancel(timeout); timeout = clock.after(Math.max(0, task.limit - used()), finish); };
-    tap = (x, y, s, side) => {
+    onTap((x, y, s, side) => {
       if (me || clock.paused) return;
-      // Kleine Ziele bekommen rundherum Platz, damit man sie mit dem Finger trifft (mindestens 44 Punkte breit)
-      const hits = task.spots.map((d, k) => { const a = area(task, d), px = Math.max(10, 22 * s - a.w / 2), py = Math.max(10, 22 * s - a.h / 2); return { k, a, in: x > a.x - px && x < a.x + a.w + px && y > a.y - py && y < a.y + a.h + py, far: Math.hypot(x - a.x - a.w / 2, y - a.y - a.h / 2) }; }).filter(h => h.in).sort((p, q) => found.has(p.k) - found.has(q.k) || p.far - q.far);
+      const hits = hitsAt(task, found, x, y, s);
       if (hits.length) {
         const { k, a } = hits[0]; if (found.has(k)) return;
         found.add(k); mark(a, 'hit'); fill('me', n, found.size); play('pad', Math.min(5, found.size)); buzz(20); todo();
@@ -86,7 +96,7 @@ export async function spot(ctx) {
       } else if (clock.now() > locked) {
         locked = clock.now() + 450; misses++; mark({ x, y, w: 0, h: 0 }, 'miss', side); play('bad'); buzz([50, 30, 50]); floatText(stage, tr`−${MISS_MS / 1000} s`, 'minus'); arm();
       }
-    };
+    });
     ctx.onOpp = ev => {
       if (ev.progress) return fill('opp', n, ev.progress);
       opp = ev; fill('opp', n, ev.found, true); ctx.refresh(); if (me) done(); else if (ev.done) say(tr`${oppName} hat alle gefunden!`, tr('Du hast noch Zeit.'));
@@ -94,9 +104,9 @@ export async function spot(ctx) {
     opponent.begin(i); arm(); show();
     await over;
     ctx.onOpp = null; ctx.react(me.done || me.found > opp.found, opp.done || opp.found > me.found);
-    if (!me.done) { zoom = 1; place(); task.spots.forEach((d, k) => { if (!found.has(k)) mark(area(task, d), 'open'); }); }
+    if (!me.done) { reset(false); task.spots.forEach((d, k) => { if (!found.has(k)) mark(area(task, d), 'open'); }); }
     say(me.done ? tr('Alle gefunden!') : tr`${me.found} von ${n} gefunden`, tr`${oppName}: ${opp.found} von ${n}`);
     await clock.wait(me.done ? 1700 : 3200);
   }
-  tap = () => {};
+  onTap();
 }

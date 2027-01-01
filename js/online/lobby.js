@@ -15,7 +15,7 @@ import { AVATARS } from '../core/progress.js';
 import { openRoom, newCode, cleanCode, configured } from './net.js';
 
 // Die vier alten Quizspiele bleiben bei 40, sonst erzeugen ältere Apps andere Aufgaben
-const avoidMax = id => ({ fussball: 120, vergleich: 120, autos: 80 }[id] ?? 40), JOIN_WAIT = 12000;
+const avoidMax = id => ({ fussball: 120, vergleich: 120, autos: 80, marken: 80, spieler: 20 }[id] ?? 40), JOIN_WAIT = 12000;
 const isId = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
 export const cleanName = x => (typeof x === 'string' ? x : '').replace(/[^\p{L}\p{N} ._!?-]/gu, '').trim().slice(0, 14) || tr('Freund');
 export const cleanAvatar = x => (AVATARS.some(([id]) => id === x) ? x : AVATARS[0][0]);

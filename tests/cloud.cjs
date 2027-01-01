@@ -23,7 +23,7 @@ const { chromium } = require('playwright'), assert = require('assert');
   await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(400); await p.screenshot({ path: process.argv[2].replace('.png', '-pc.png') });
   // Ton: Musik läuft nach der ersten Berührung im Menü, im Duell nicht
   const a = () => p.evaluate(async () => (await import('/js/core/audio.js')).audioState());
-  await p.click('[data-go=spielen]'); await p.waitForTimeout(300); assert.deepEqual(await a(), { state: 'running', playing: true });
+  await p.click('[data-go=modus]'); await p.waitForTimeout(300); assert.deepEqual(await a(), { state: 'running', playing: true });
   await p.click('[data-act=start]'); await p.waitForTimeout(300); assert.equal((await a()).playing, false);
   await b.close(); console.log('Konto & Ton OK');
 })().catch(e => { console.error(e); process.exit(1); });

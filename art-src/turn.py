@@ -53,8 +53,32 @@ def suche():
     card(-.62, .5, .42, -9, '#ffc21a', '#ff4d5e'); card(.58, .1, .18, 7, '#ffc21a', '#8a4dff')
     m = [torus(g, .74, .11, (0, 0, 0), (R(90), 0, 0)), torus(mat('#fff2c0', .2, .9), .64, .03, (0, -.06, 0), (R(90), 0, 0)), ball(mat('#eafcff', .0, 0, 1, glass=1, ior=1.18), .68, (0, 0, 0), (1, .12, 1)), cyl(g, .13, .26, (0, 0, -.9), b=.03), cyl(paint('#7a2bff', .16), .17, .95, (0, 0, -1.42), b=.09), torus(g, .175, .03, (0, 0, -1.1)), torus(g, .175, .03, (0, 0, -1.78))]
     group(m, (.3, -1.15, -.2), (0, R(-38), 0), 1.0); return 'daten', None
+def marken():
+    scene(1.5, (0, 0, .05), 58); g = gold(); M = paint('#ff2f9a', .18); V = paint('#6a2bff', .18); W_ = mat('#ffffff', .25, 0, 1)
+    def bag(m, w, d, h, loc, rot, n):
+        o = [sdf(m, lambda p: smax(rbox(p, (0, 0, 0), (w, d, h), .05), -rbox(p, (0, 0, .2), (w - .05, d - .05, h), .03), .02), (-w - .1, -d - .1, -h - .1), (w + .1, d + .1, h + .1), 170, 1), box(mat('#ffd6ef', .6), (w * 1.86, d * 1.8, .04), (0, 0, h - .3), r=.01)]
+        for s in (1, -1):
+            o.append(tube(g, [(-w * .45, s * d, h - .14), (-w * .43, s * d, h + .3), (-w * .2, s * d, h + .58), (w * .2, s * d, h + .58), (w * .43, s * d, h + .3), (w * .45, s * d, h - .14)], .045)); o += [ball(g, .075, (x * w * .45, s * d * 1.03, h - .14)) for x in (1, -1)]
+        o += [plate(n, round_poly(star(w * .52), .05), .06, .03, loc=(0, -d - .03, -h * .12))]; return group(o, loc, (0, 0, R(rot)))
+    bag(V, .62, .34, .74, (-.82, .55, -.28), 14, W_); bag(M, .78, .42, .92, (.3, .1, -.18), -8, mat('#ffd54a', .2, .25, 1))
+    tag = [plate(mat('#ffc21a', .2, .25, 1), round_poly([(-.42, -.62), (.42, -.62), (.42, .3), (.16, .6), (-.16, .6), (-.42, .3)], .08), .1, .04), torus(W_, .11, .045, (0, -.08, .34), (R(90), 0, 0)), box(W_, (.5, .04, .09), (0, -.08, -.08), r=.02), box(W_, (.34, .04, .09), (0, -.08, -.3), r=.02), tube(g, [(0, 0, .36), (.06, -.1, .72), (.3, .1, .98), (.62, .3, 1.02)], .03)]
+    group(tag, (-.62, -.72, -.5), (0, R(-16), 0), .95); return 'daten', None
+def spieler():
+    scene(.9, (0, 0, .05), 58); g = gold(); skin = mat('#f2b98a', .38, 0, .5); hair = mat('#3a2114', .45, 0, .4); J = paint('#22c55e', .2); W_ = mat('#ffffff', .25, 0, 1)
+    shield = lambda k: round_poly([(-1.06 * k, 1.28 * k), (-.5 * k, 1.42 * k), (0, 1.56 * k), (.5 * k, 1.42 * k), (1.06 * k, 1.28 * k), (1.06 * k, -.72 * k), (.62 * k, -1.2 * k), (0, -1.56 * k), (-.62 * k, -1.2 * k), (-1.06 * k, -.72 * k)], .12)
+    plate(g, shield(1.04), .2, .06, loc=(0, .3, 0)); plate(paint('#3d6bff', .18), shield(.93), .1, .03, loc=(0, .16, 0)); plate(neon('#39e0ff', 2), round_poly(star(.2), .02), .05, .02, loc=(0, .06, 1.16))
+    n0 = len(bpy.context.scene.collection.objects)
+    def head(p): return smin(ell(p, (0, 0, .42), (.4, .4, .47)), ell(p, (0, -.03, .17), (.29, .32, .28)), .12)
+    sdf(skin, lambda p: smin(head(p), cap(p, (0, .02, .1), (0, .05, -.35), .19, .24), .06), (-.7, -.7, -.6), (.7, .7, 1.1), 190, 1)
+    for s in (1, -1): ball(skin, .1, (s * .4, .03, .36), (.6, .8, 1.1)); ball(W_, .075, (s * .15, -.355, .43), (1, .45, 1)); ball(mat('#20160f', .1, 0, 1), .042, (s * .15, -.392, .43), (1, .4, 1)); box(hair, (.17, .05, .045), (s * .155, -.385, .56), (0, R(-6 * s), 0), r=.02)
+    ball(skin, .07, (0, -.43, .32), (.8, .9, 1)); tube(mat('#8a2f2a', .4), [(-.11, -.33, .17), (-.05, -.362, .145), (.05, -.362, .145), (.11, -.33, .17)], .018)
+    sdf(hair, lambda p: smax(smin(ell(p, (0, .05, .5), (.45, .44, .5)), ell(p, (.08, -.16, .93), (.34, .26, .17)), .1), -smin(ell(p, (0, -.42, .28), (.37, .34, .46)), p[2] - .18, .05), .04), (-.7, -.7, 0), (.7, .7, 1.3), 190, 1)
+    K = [o for o in list(bpy.context.scene.collection.objects)[n0:] if o.type in ('MESH', 'CURVE') and o.parent is None]; group(K, (0, -.1, -.2), (0, 0, 0), 1.22)
+    sdf(J, lambda p: smax(smin(ell(p, (0, .05, -.82), (.86, .4, .5)), cap(p, (-.62, .05, -.62), (.62, .05, -.62), .24, .24), .15), smax(-1.16 - p[2], .27 - np.sqrt(p[0] ** 2 + (p[1] - .02) ** 2 + (p[2] + .3) ** 2), .02), .04), (-1.2, -.6, -1.3), (1.2, .7, -.1), 200, 1); torus(W_, .25, .045, (0, 0, -.42), (R(14), 0, 0))
+    football(.43, (.82, -.62, -1.02), n=260); return 'stadion', None
+games.marken = marken; games.spieler = spieler
 games.auto = auto; games.suche = suche
-NAMES = ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'memory', 'autos', 'unterschied', 'zufall']
+NAMES = ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'memory', 'autos', 'marken', 'spieler', 'unterschied', 'zufall']
 def make(n, out):
     FN = {'autos': auto, 'unterschied': suche}.get(n) or getattr(games, n); FN(); obs = [o for o in bpy.context.scene.collection.objects if o.type in ('MESH', 'CURVE', 'EMPTY') and o.parent is None]; piv = group([]) ; bpy.context.view_layer.update()
     for o in obs: o.parent = piv

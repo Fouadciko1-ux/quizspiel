@@ -1,5 +1,5 @@
 // Zwei Geräte gegeneinander. Der Treffpunkt der Seite ist über BroadcastChannel nachgebaut (nur Anwesenheit, 90 ms Verzögerung).
-// Teil wählen: PART=duell|memory|revanche|abbruch|sonder|versionen|sprachen (beide nur mit NET=1)   Aufruf: node tests/online.cjs bilderordner
+// Teil wählen: PART=duell|memory|bilder|neu|revanche|abbruch|sonder|versionen|sprachen (beide nur mit NET=1)   Aufruf: node tests/online.cjs bilderordner
 const fs = require('node:fs');
 const { chromium, devices } = require('playwright'), assert = require('assert');
 const DIR = process.argv[2] ?? '.', PART = process.env.PART ?? 'duell';
@@ -109,7 +109,7 @@ function realtime(ws, page) {
     await B.evaluate(() => window.__raw({ n: '<img src=x onerror=alert(1)>', a: 'x"><b>', open: { id: 'abcdef123', setup: { gameId: 'nix' } } })); await A.waitForTimeout(400);
     assert.equal(await A.locator('[data-join]').count(), 0);
     await B.evaluate(() => window.__raw({ open: { id: 'abcdef123', setup: { gameId: 'tiere', difficulty: 'hard', seed: 5, seconds: 9999, avoid: [{}, 'x'] } } })); await A.waitForSelector('[data-join]');
-    assert.equal(await A.locator('.offer img').count(), 0);
+    assert.equal(await A.locator('.offer .rname img').count(), 0);
     // Beitritt ohne Antwort endet mit Hinweis
     await A.tap('[data-join]'); await A.waitForSelector('.wait'); await A.waitForSelector('.sheet', { timeout: 15000 }); assert.match(await text(A, '.sheet h2'), /Keine Antwort/); await A.tap('.sheet button');
     await B.reload(); await B.waitForSelector('#name');
@@ -134,6 +134,12 @@ function realtime(ws, page) {
     const [a, c] = await Promise.all([A, B].map(p => p.waitForSelector('.result', { timeout: 90000 }).then(() => result(p)))); mirrored(a, c); assert.equal(a.head, 'Gewonnen!'); assert.ok(+c.pts[0] > 1000); console.log(a);
     for (const p of [A, B]) { await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); } for (const p of [A, B]) { await p.evaluate(() => { location.hash = 'online'; }); await p.waitForSelector('#name'); }
     await pair(A, B, 'autos', 'extreme'); const [u, v] = await Promise.all([answers(A, i => i !== 3, 300), answers(B, i => i % 2 === 0, 600)]); assert.deepEqual(u, v); const [d, e] = await Promise.all([result(A), result(B)]); mirrored(d, e); console.log(d);
+  } else if (PART === 'bilder') { // Marken und Spieler
+    const A = await open('Mia'), B = await open('Tom');
+    for (const g of ['marken', 'spieler']) {
+      await pair(A, B, g, 'hard'); const [u, v] = await Promise.all([answers(A, i => i !== 3, 300), answers(B, i => i % 2 === 0, 600)]); assert.deepEqual(u, v); const [d, e] = await Promise.all([result(A), result(B)]); mirrored(d, e); console.log(g, d);
+      for (const p of [A, B]) { await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); } for (const p of [A, B]) { await p.evaluate(() => { location.hash = 'online'; }); await p.waitForSelector('#name'); }
+    }
   } else if (PART === 'abbruch') {
     const A = await open('Mia'), B = await open('Tom');
     await pair(A, B, 'laender'); await Promise.all([answers(A, () => 1, 200, 1), answers(B, () => 1, 300, 1)]);

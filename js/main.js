@@ -1,10 +1,11 @@
 import { tr, num, lang, locale, page, setLang } from './i18n.js';
 import { loadLocal, save, connectCloud } from './core/storage.js';
 import * as P from './core/progress.js';
-import { GAMES, CHOICES, DIFFS, SECONDS, diffName, gameById, choiceById, diffById } from './games/catalog.js';
+import { GAMES, CHOICES, DIFFS, SECONDS, SOLO, diffName, gameById, choiceById, diffById, medalSteps } from './games/catalog.js';
 import { randomSeed } from './core/rng.js';
 import { AiOpponent } from './opponents/ai.js';
 import { Duel } from './duel.js';
+import { Solo } from './solo.js';
 import { Lobby } from './online/lobby.js';
 import { cleanCode } from './online/net.js';
 import { ONLINE } from './config.js';
@@ -16,7 +17,7 @@ import { burstAt, scene, swap, wipe } from './ui/world.js';
 import { play, music, setAudio } from './core/audio.js';
 
 const app = document.getElementById('app');
-let S = loadLocal(), duel = null, lastPlayed = '', screen = '', tab = 'aussehen', board = 'liga', pick = null, lastMatch = null;
+let S = loadLocal(), duel = null, lastPlayed = '', screen = '', tab = 'aussehen', board = 'liga', pick = null, lastMatch = null, lastSolo = 'laender';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const level = () => P.levelInfo(S.xp);
 const commit = () => { S.updatedAt = Date.now(); save(S); };
@@ -26,7 +27,7 @@ function card(design = S.design, pattern = S.pattern) {
   return { cls: `skin pt-${pattern}`, style: `--a:${d[2]};--b:${d[3]};--on:${d[4]}` };
 }
 const xpBar = l => `<span class="bar"><i style="width:${100 * l.into / l.need}%"></i></span>`;
-const top = title => `<header class="top"><button class="round" data-go="" aria-label="${tr('Zurück zum Hauptmenü')}">${icon('back')}</button><h1>${title}</h1></header>`;
+const top = (title, back = '') => `<header class="top"><button class="round" data-go="${back}" data-back aria-label="${back ? tr('Zurück') : tr('Zurück zum Hauptmenü')}">${icon('back')}</button><h1>${title}</h1></header>`;
 function rewardArt(r) {
   if (r.kind === 'avatar') return portrait(r.id);
   if (r.kind === 'design') { const c = card(r.id, 'glatt'); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
@@ -37,6 +38,17 @@ const chooser = id => `<div class="choose">${CHOICES.map(x => `<button class="pi
 const secsRow = g => g.mode && g.mode !== 'quiz' ? '' : `<label class="row secs" for="set-seconds"><span><b>${tr('Zeit pro Frage')}</b></span><input type="range" id="set-seconds" data-set="seconds" min="${SECONDS.min}" max="${SECONDS.max}" step="1" value="${S.settings.seconds}"><output for="set-seconds">${S.settings.seconds} s</output></label>`;
 const ruleText = g => `<p><b>${g.rule}</b></p><p>${g.note}</p>`;
 const botText = g => { const b = S.best[`${g.id}:${pick.diff}`], rec = b?.score && tr`${num(b.score)} Punkte`; return `${diffById(pick.diff).text}. ${rec ? tr`Dein Rekord: ${`<b>${rec}</b>`}` : g.id === 'zufall' ? '' : tr('Noch kein Rekord.')}`; };
+/* Solo: Medaillen, bester Lauf und Belohnung einer Herausforderung */
+const MEDALS = [tr('Bronze'), tr('Silber'), tr('Gold§Medaille')];
+const medal = (k, on = true) => `<span class="medal3 m${k} ${on ? 'on' : ''}">${symbol('medal')}</span>`;
+function soloCard(g) {
+  const s = P.soloOf(S, g.id), n = SOLO[g.id].count, run = S.solo.runs[g.id], best = Math.max(s.best, run?.at ?? 0), prize = P.SOLO_REWARDS.find(r => r.game === g.id);
+  return `<section class="solo-card"><h3>${SOLO[g.id].goal}</h3><p>${tr('Ein Fehler, und du beginnst wieder bei 1.')}</p>
+    <div class="solo-bar"><span class="bar"><i style="width:${100 * best / n}%"></i></span>${medalSteps(g.id).map((m, k) => `<span class="step" style="left:${100 * m / n}%">${medal(k + 1, best >= m)}<b>${m}</b></span>`).join('')}</div>
+    <dl><div><dt>${tr('Beste Serie')}</dt><dd>${best}<small>/${n}</small></dd></div><div><dt>${tr('Geschafft')}</dt><dd>${s.done}×</dd></div><div><dt>${tr('Richtig gesamt')}</dt><dd>${num(s.correct + (run?.at ?? 0))}</dd></div></dl>
+    <p class="solo-prize">${s.done ? icon('check') : icon('lock')}<span>${tr('Belohnung')}: <b>${tr`Titel „${prize.name}“`}</b></span></p></section>`;
+}
+const soloFoot = g => { const run = S.solo.runs[g.id]; return run ? `<button class="btn red big" data-act="soloResume">${icon('play')}${tr`WEITER BEI ${run.at + 1}/${SOLO[g.id].count}`}</button><button class="btn" data-act="soloNew">${tr('Von vorn beginnen')}</button>` : `<button class="btn red big" data-act="soloNew">${icon('play')}${tr('SOLO STARTEN')}</button>`; };
 const kindLabel = r => r.kind === 'star' ? tr('Auszeichnung') : P.KINDS[r.kind].label;
 
 /* ================= Bildschirme ================= */
@@ -50,9 +62,9 @@ const SCREENS = {
         <section class="status rise" aria-label="${tr('Dein Fortschritt')}">
           <div class="lvl"><span class="lvl-badge"><small>Level</small>${l.level}</span><div><b>${esc(S.name)}</b>${xpBar(l)}<small>${tr`${num(l.need - l.into)} XP bis Level ${l.level + 1}`}</small></div>
             <div class="next" title="${tr('Nächste Belohnung')}">${rewardArt(next)}<small>Level ${next.level}</small></div></div>
-          <dl><div><dt>${tr('Siege')}</dt><dd>${num(S.wins)}</dd></div><div><dt>${tr('Punkte')}</dt><dd>${num(S.points)}</dd></div><div><dt>${tr('Belohnungen')}</dt><dd>${P.unlockedCount(l.level)}</dd></div></dl>
+          <dl><div><dt>${tr('Siege')}</dt><dd>${num(S.wins)}</dd></div><div><dt>${tr('Punkte')}</dt><dd>${num(S.points)}</dd></div><div><dt>${tr('Belohnungen')}</dt><dd>${P.unlockedCount(l.level) + P.soloRewardCount(S)}</dd></div></dl>
         </section>
-        <button class="btn red big rise" style="--i:1" data-go="spielen">${icon('play')}${tr('SPIELEN')}</button>
+        <button class="btn red big rise" style="--i:1" data-go="modus">${icon('play')}${tr('SPIELEN')}</button>
         <button class="btn yellow friend rise" style="--i:2" data-go="online">${symbol('friends')}<span>${tr('MIT FREUND SPIELEN')}<small id="friend-note">${friendNote()}</small></span></button>
         <nav class="menu rise" style="--i:3"><button class="btn" data-go="minispiele">${symbol('tiles')}${tr('MINISPIELE')}</button><button class="btn" data-go="profil">${symbol('user')}${tr('MEIN PROFIL')}</button>
           <button class="btn" data-go="rangliste">${symbol('trophy')}${tr('RANGLISTE')}</button><button class="btn" data-go="einstellungen">${symbol('gear')}${tr('EINSTELLUNGEN')}</button></nav>
@@ -60,10 +72,25 @@ const SCREENS = {
         <p class="legal"><a href="${page('impressum')}">${tr('Impressum')}</a><a href="${page('datenschutz')}">${tr('Datenschutz')}</a><a href="${page('datenschutz')}#cookies">${tr('Cookies')}</a></p>
       </div></div>`;
   },
+  modus() {
+    const g = choiceById((pick ?? S.last).game), done = P.soloDone(S), runs = Object.keys(S.solo.runs).length;
+    return `<div class="screen">${top(tr('Spielmodus'))}<div class="body modes">
+      <button class="mode duo rise" data-go="spielen" style="--i:0"><span class="mode-art">${avatar(S.avatar, 'happy')}${symbol('bolt')}${avatar(S.last.diff)}</span><span class="mode-text"><b>${tr('DUELL-MODUS')}</b><span>${tr('Tritt gegen einen Roboter an, mit Zeitlimit und Punkten.')}</span><small>${S.games ? tr`${num(S.wins)} von ${num(S.games)} gewonnen` : tr('Drei Gegner warten auf dich')}</small></span></button>
+      <button class="mode alone rise" data-go="solo" style="--i:1"><span class="mode-art">${avatar(S.avatar, 'happy')}${symbol('trophy')}</span><span class="mode-text"><b>${tr('SOLO-MODUS')}</b><span>${tr('Ganz in Ruhe, ohne Gegner und ohne Uhr. Wie viele schaffst du am Stück?')}</span><small>${runs ? tr`${runs} angefangen, ${done} von ${CHOICES.length} geschafft` : tr`${done} von ${CHOICES.length} Herausforderungen geschafft`}</small></span></button>
+      ${pick ? `<p class="hint">${tr`Minispiel: ${g.name}`}</p>` : ''}</div></div>`;
+  },
+  solo() {
+    pick ??= { ...S.last };
+    const g = choiceById(pick.game);
+    return `<div class="screen setup solo-setup">${top(tr('Solo'), 'modus')}<div class="body">
+      <div class="col"><h2>${tr('Minispiel')}</h2>${chooser(g.id)}</div>
+      <div class="col" id="solo-info">${soloCard(g)}</div></div>
+      <footer class="actions" id="solo-foot">${soloFoot(g)}</footer></div>`;
+  },
   spielen() {
     pick ??= { ...S.last };
     const g = choiceById(pick.game);
-    return `<div class="screen setup">${top(tr('Dein Duell'))}<div class="body">
+    return `<div class="screen setup">${top(tr('Dein Duell'), 'modus')}<div class="body">
       <div class="col"><h2>${tr('Minispiel')}</h2>${chooser(g.id)}${secsRow(g)}
         <div class="rule">${ruleText(g)}</div></div>
       <div class="col"><h2>${tr('Gegner')}</h2><div class="bots">${DIFFS.map(d => `<button class="bot" data-diff="${d.id}" aria-pressed="${d.id === pick.diff}">${avatar(d.id, d.id === pick.diff ? 'happy' : 'normal')}<b>${d.name}</b><small>${d.bot}</small></button>`).join('')}</div>
@@ -124,13 +151,13 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', tr('Vibration'), tr('Kurzes Brummen bei Treffern und Fehlern')) : ''}
       ${sw('adaptive', tr('Gegner passt sich an'), tr('Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer'))}
       <claude-share hidden class="row share"><b>${tr('Spiel teilen')}</b></claude-share>
-      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.5. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
+      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.6. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
   },
 };
 const TABS = {
   aussehen: l => Object.entries(P.KINDS).map(([kind, k]) => `<h2>${{ avatar: tr('Avatare'), design: tr('Farben'), pattern: tr('Muster§Mehrzahl'), title: tr('Titel§Mehrzahl') }[kind]}</h2><div class="items ${kind}">${k.list.map(([id, name]) => {
-    const need = P.unlockLevel(kind, id), open = l.level >= need;
-    return `<button class="item" data-kind="${kind}" data-id="${id}" aria-pressed="${S[kind] === id}" ${open ? '' : 'disabled'}>${kind === 'title' ? '' : rewardArt({ kind, id })}<span>${name}</span>${open ? '' : `<small>${icon('lock')}Level ${need}</small>`}</button>`; }).join('')}</div>`).join(''),
+    const need = P.unlockLevel(kind, id), open = P.isOpen(S, kind, id), solo = P.soloReward(kind, id);
+    return `<button class="item" data-kind="${kind}" data-id="${id}" aria-pressed="${S[kind] === id}" ${open ? '' : 'disabled'}>${kind === 'title' ? '' : rewardArt({ kind, id })}<span>${name}</span>${open ? '' : `<small>${icon('lock')}${solo ? tr`Solo: ${solo.game ? choiceById(solo.game).name : solo.need === 1 ? tr('1 geschafft') : tr`${solo.need} geschafft`}` : `Level ${need}`}</small>`}</button>`; }).join('')}</div>`).join(''),
   pfad: l => `<ol class="path">${P.TRACK.map(r => `<li class="${r.level <= l.level ? 'got' : ''}"><b class="place">${r.level}</b><span class="path-art">${rewardArt(r)}</span><span class="rname">${r.name}<small>${kindLabel(r)}</small></span>${icon(r.level <= l.level ? 'check' : 'lock')}</li>`).join('')}</ol>
     <p class="hint">${tr`Danach geht es endlos weiter: alle ${P.STAR_EVERY} Level gibt es einen Meisterstern für dein Profil.`}</p>`,
   erfolge: () => `<ul class="ach">${P.ACHIEVEMENTS.map(a => { const v = Math.min(a.goal, a.of(S)), got = !!S.ach[a.id];
@@ -139,9 +166,55 @@ const TABS = {
     const rate = S.games ? Math.round(100 * S.wins / S.games) + ' %' : '–';
     const facts = [[tr('Duelle'), num(S.games)], [tr('Siege'), num(S.wins)], [tr('Siegquote'), rate], [tr('Beste Serie'), num(S.bestStreak)], [tr('Gelöste Aufgaben'), num(S.correct)], [tr('Fehlerfreie Siege'), num(S.flawless)], [tr('Tagesaufgaben'), num(S.dailyDone)], [tr('Tage in Folge'), num(S.dayStreak)]];
     return `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><h2>${tr('Rekorde')}</h2><table><thead><tr><th>${tr('Spiel')}</th>${DIFFS.map(d => `<th>${d.name}</th>`).join('')}</tr></thead><tbody>${GAMES.map(g => `<tr><td>${g.name}</td>${DIFFS.map(d => {
-      const b = S.best[`${g.id}:${d.id}`]; return `<td>${b?.score ? num(b.score) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+      const b = S.best[`${g.id}:${d.id}`]; return `<td>${b?.score ? num(b.score) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>${soloStats()}`;
   },
 };
+
+function soloStats() {
+  const all = CHOICES.map(g => [g, P.soloOf(S, g.id), S.solo.runs[g.id]?.at ?? 0]), sum = k => all.reduce((n, [, s]) => n + s[k], 0), right = sum('correct') + all.reduce((n, a) => n + a[2], 0);
+  return `<h2>${tr('Solo')}</h2><dl class="facts">${[[tr('Herausforderungen geschafft'), `${P.soloDone(S)}/${CHOICES.length}`], [tr('Längste Serie'), num(Math.max(...all.map(([, s, at]) => Math.max(s.best, at))))], [tr('Richtig beantwortet'), num(right)], [tr('Solo-Belohnungen'), `${P.soloRewardCount(S)}/${P.SOLO_REWARDS.length}`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <table class="solo-table"><thead><tr><th>${tr('Spiel')}</th><th>${tr('Beste Serie')}</th><th>${tr('Geschafft')}</th><th>${tr('Medaille')}</th></tr></thead><tbody>${all.map(([g, s, at]) => { const b = Math.max(s.best, at), m = P.medalOf(g.id, b); return `<tr><td>${g.name}</td><td>${b ? `${b}/${SOLO[g.id].count}` : '–'}</td><td>${s.done || '–'}</td><td>${m ? `<span title="${MEDALS[m - 1]}">${medal(m)}</span>` : '–'}</td></tr>`; }).join('')}</tbody></table>`;
+}
+
+/* ================= Solo ================= */
+function startSolo(resume) {
+  const game = pick?.game ?? lastSolo, old = S.solo.runs[game]; pick = { ...S.last, game }; lastSolo = game;
+  if (old && !resume) settleSolo(game, old.at); // ein abgebrochener Versuch zählt mit seiner Serie
+  const run = (resume && S.solo.runs[game]) || { seed: randomSeed(), avoid: [...(S.soloRecent[game] ?? [])], at: 0 }, c = card(); let result = null;
+  music(false); duel?.destroy(); screen = 'duel'; closeModal();
+  duel = new Solo({
+    root: app, run: { ...run, game }, best: P.soloOf(S, game).best, player: { avatar: S.avatar, cardClass: c.cls, cardStyle: c.style },
+    onProgress(at, over) { // nach jeder Aufgabe speichern, damit nichts verloren geht
+      const seen = duel.tasks[over && at < duel.count ? at : at - 1]; if (seen?.id && seen.game === game) S.soloRecent[game] = [...(S.soloRecent[game] ?? []).filter(id => id !== seen.id), seen.id].slice(-60);
+      if (over) result = settleSolo(game, at); else { S.solo.runs[game] = { ...run, at }; commit(); }
+    },
+    onFinish: r => { duel = null; showSolo(r, result); }, onRestart: () => { duel = null; startSolo(false); }, onQuit: () => { duel = null; go('solo'); },
+  });
+  const solo = duel; scene('duel', choiceById(game).color); wipe(app, () => solo.run());
+}
+function settleSolo(game, streak) { const p = P.applySolo(S, { game, streak }); S = p.state; save(S); return p; }
+function showSolo(r, p) {
+  const g = choiceById(r.game), n = SOLO[g.id].count, from = P.levelInfo(S.xp - p.gains.reduce((a, x) => a + x.xp, 0)), xp = p.gains.reduce((a, x) => a + x.xp, 0), best = P.soloOf(S, g.id).best, miss = r.missed, l = level();
+  const note = miss && (miss.game === 'memory' ? null : miss.game === 'unterschied' ? null : recap(miss.game, miss));
+  const unlock = u => `<div class="unlock"><span class="path-art">${rewardArt(u)}</span><span class="rname">${u.name}<small>${tr`${kindLabel(u)} freigeschaltet`}</small></span>${u.kind === 'star' ? '' : `<button class="btn small" data-wear="${u.kind}:${u.id}">${tr('Anlegen')}</button>`}</div>`;
+  screen = 'result'; scene(p.won ? 'win' : 'loss');
+  swap(app, `<div class="screen result solo-result ${p.won ? 'win' : 'loss'}"><div class="body">
+    <div class="col"><h1>${p.won ? tr('Geschafft!') : r.streak ? tr('Serie vorbei') : tr('Knapp daneben')}</h1>
+      <div class="solo-hero">${p.won ? symbol('trophy') : ''}${avatar(S.avatar, p.won ? 'cheer' : 'lost')}<strong><span data-count="${r.streak}">0</span><small>/${n}</small></strong><p>${p.won ? tr`Glückwunsch, ${esc(S.name)}! Alle ${n} am Stück richtig.` : tr('Die Herausforderung beginnt wieder bei 1.')}</p></div>
+      <p class="record ${p.record ? 'new' : ''}">${symbol('trophy')}<span>${p.record ? tr('Neuer Rekord!') : tr('Dein Rekord')}<small>${g.name}, ${tr('Solo')}</small></span><b>${best}/${n}</b></p>
+      ${note ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul><li>${note.img ? `<img src="${note.img}" alt="">` : gameArt(miss.game)}<span>${note.lines ? note.lines.map(([a, v, ok]) => (ok ? `<b>${a}: ${v}</b>` : `${a}: ${v}`)).join('<br>') : `${note.title ? `${note.title} ` : ''}<b>${note.answer}</b>`}</span></li></ul></section>` : ''}</div>
+    <div class="col">
+      ${p.medal || p.rewards.length ? `<section class="levelup">${p.medal ? `<h2>${tr`Medaille: ${MEDALS[p.medal - 1]}`}</h2><p class="medal-row">${[1, 2, 3].map(k => medal(k, P.medalOf(g.id, best) >= k)).join('')}</p>` : ''}${p.rewards.map(unlock).join('')}</section>` : ''}
+      <section class="gain"><div class="gain-head"><b>Level ${l.level}</b><b>+${num(xp)} XP</b></div><span class="bar"><i id="xpbar" style="width:${p.after > p.before ? 0 : 100 * from.into / from.need}%"></i></span>
+        <ul>${p.gains.map(x => `<li><span>${x.label}</span><b>+${x.xp}</b></li>`).join('')}</ul></section>
+      ${p.after > p.before ? `<section class="levelup"><h2>${tr`Level ${p.after} erreicht!`}</h2>${p.unlocked.map(unlock).join('')}</section>` : ''}
+    </div></div>
+    <footer class="actions"><button class="btn red big" data-act="soloNew">${icon('play')}${p.won ? tr('NOCH EINMAL') : tr('NEUER VERSUCH')}</button><div class="pairbtn"><button class="btn" data-go="solo">${tr('Andere Aufgabe')}</button><button class="btn" data-go="">${tr('Hauptmenü')}</button></div></footer></div>`, 1);
+  app.querySelectorAll('[data-count]').forEach(e => countUp(e, +e.dataset.count)); play(p.won ? 'win' : 'lose');
+  if (p.won) { const here = app.firstElementChild; [0, 900, 2000, 3300].forEach((t, k) => setTimeout(() => { if (!here.isConnected) return; confetti(app, 170); burstAt(here.querySelector('.solo-hero .avatar'), 30, 130); if (k) play('level'); }, t)); }
+  else if (p.record || p.medal) setTimeout(() => { const e = app.querySelector('.solo-result .record'); if (e) burstAt(e, 20, 90); }, 500);
+  setTimeout(() => { const bar = document.getElementById('xpbar'); if (bar) bar.style.width = `${100 * l.into / l.need}%`; if (p.after > p.before) play('level'); }, 700);
+}
 
 /* ================= Ergebnis ================= */
 function showResult(r) {
@@ -189,21 +262,21 @@ function render(keep = false) {
   if (name !== 'online') lobby.leave(); // wer weggeht, wartet nicht mehr
   if (!keep) closeModal();
   const same = screen === name, side = app.querySelector('.choose')?.scrollLeft ?? 0;
-  swap(app, SCREENS[name](), same || !screen ? 0 : name === 'home' ? -1 : screen === 'home' || name === 'spielen' ? 1 : -1);
+  swap(app, SCREENS[name](), same || !screen ? 0 : name === 'home' || (name === 'modus' && ['spielen', 'solo'].includes(screen)) ? -1 : screen === 'home' || ['spielen', 'solo', 'modus'].includes(name) ? 1 : -1);
   if (keep && same) { const b = app.querySelector('.body'), c = app.querySelector('.choose'); if (b) b.scrollTop = old; if (c) c.scrollLeft = side; }
   else showPicked();
   screen = name; tint(name); music(true);
 }
 // Im Auswahl-Bildschirm färbt das gewählte Spiel die ganze Welt
-const tint = name => scene(name, (name === 'spielen' || name === 'online') && pick ? choiceById(pick.game).color : null);
+const tint = name => scene(name, ['spielen', 'online', 'solo'].includes(name) && pick ? choiceById(pick.game).color : null);
 function showPicked(smooth) { const c = app.querySelector('.choose'), b = c?.querySelector('[aria-pressed=true]'); if (b) c.scrollTo({ left: b.offsetLeft - c.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: smooth && !calm() ? 'smooth' : 'instant' }); }
 /** Auswahl ändern, ohne neu zu zeichnen: so laufen die Animationen der Figuren und Kacheln weiter */
 function choose(key, value, button) {
   const g0 = choiceById(pick.game); pick[key] = value; const g = choiceById(pick.game), fresh = (el, html) => { if (!el) return; el.innerHTML = html; el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); };
   const list = button.parentElement.children; for (const b of list) b.setAttribute('aria-pressed', b === button);
   if (key === 'game') {
-    button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop'); setTimeout(() => button.classList.remove('pop'), 1450); showPicked(true); tint(screen); fresh(app.querySelector('.rule'), ruleText(g));
-    if (!secsRow(g) !== !secsRow(g0)) { app.querySelector('.secs')?.remove(); app.querySelector('.choose').insertAdjacentHTML('afterend', secsRow(g)); }
+    button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop'); setTimeout(() => button.classList.remove('pop'), 1450); showPicked(true); tint(screen); fresh(app.querySelector('.rule'), ruleText(g)); fresh(document.getElementById('solo-info'), soloCard(g)); const f = document.getElementById('solo-foot'); if (f) f.innerHTML = soloFoot(g);
+    if (screen !== 'solo' && !secsRow(g) !== !secsRow(g0)) { app.querySelector('.secs')?.remove(); app.querySelector('.choose').insertAdjacentHTML('afterend', secsRow(g)); }
     act(app.querySelector('.bot[aria-pressed=true] .fig'), 'greet');
   } else for (const b of list) { const f = b.querySelector('.fig'); if (f) { setMood(f, b === button ? 'happy' : 'normal'); if (b === button) act(f, 'pick'); } }
   const t = app.querySelector('.bot-text'); if (t) fresh(t, botText(g)); burstAt(button, key === 'game' ? 14 : 20);
@@ -269,8 +342,10 @@ function modal(html) {
   m.querySelector('button')?.focus({ preventScroll: true });
 }
 const closeModal = () => { document.getElementById('modal').innerHTML = ''; };
+// Aus „CC BY-SA 4.0“ wird der Link zum Lizenztext
+const licenseUrl = lic => { const m = /^CC (BY(?:-SA)?) ([\d.]+)(?: (\w+))?$/.exec(lic); return m ? `https://creativecommons.org/licenses/${m[1].toLowerCase()}/${m[2]}/${m[3] ? m[3] + '/' : ''}` : /^CC0/.test(lic) ? 'https://creativecommons.org/publicdomain/zero/1.0/' : ''; };
 const ACTS = {
-  start: startDuel, again: () => { pick = { ...S.last }; startDuel(); }, close: closeModal,
+  start: startDuel, soloNew: () => startSolo(false), soloResume: () => startSolo(true), again: () => { pick = { ...S.last }; startDuel(); }, close: closeModal,
   daily() {
     modal(`<h2>${tr('Tagesaufgaben')}</h2><ul class="daily">${P.dailyStatus(S).map(t => `<li class="${t.done ? 'got' : ''}"><div><b>${t.text}</b><span class="bar"><i style="width:${100 * t.value / t.goal}%"></i></span><small>${tr`${num(t.value)} von ${num(t.goal)}`}</small></div><b class="xp">${t.done ? icon('check') : `${t.xp} XP`}</b></li>`).join('')}</ul><p class="hint">${tr('Morgen gibt es drei neue Aufgaben.')}</p><button class="btn yellow" data-act="close">${tr('Alles klar')}</button>`);
   },
@@ -289,9 +364,9 @@ const ACTS = {
     if (!duel) go('online');
   },
   async credits() {
-    const [{ CREDITS }, { ANIMALS }, { CAR_CREDITS }, { CARS }] = await Promise.all(['credits', 'animals', 'credits-cars', 'cars'].map(n => import(`./data/${n}.js`)));
+    const [{ CREDITS }, { ANIMALS }, { CAR_CREDITS }, { CARS }, { BRAND_CREDITS }, { PRODUCTS }, { PLAYER_CREDITS }, { PLAYERS }] = await Promise.all(['credits', 'animals', 'credits-cars', 'cars', 'credits-brands', 'brands', 'credits-players', 'players'].map(n => import(`./data/${n}.js`)));
     modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('„Mehr oder Weniger“: Einwohnerzahlen 2025 von der Weltbank (World Development Indicators, CC BY 4.0), Flächen aus dem CIA World Factbook (gemeinfrei).')}</p><p>${tr('Fußball-Quiz: Stand Dezember 2026. Vereins- und Spielernamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Verein oder Verband.')}</p><p>${tr('Schrift: Urbanist (SIL Open Font License).')}</p>
-      <button class="btn yellow" data-act="close">${tr('Schließen')}</button><details><summary>${tr('Tierfotos')}</summary><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul></details><details><summary>${tr('Autofotos')}</summary><p>${tr('Alle Autofotos stammen von Flickr (über Open Images) und stehen unter CC BY 2.0. Sie wurden zugeschnitten und verkleinert, Kennzeichen und Gesichter teils unkenntlich gemacht. Marken- und Modellnamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Hersteller.')}</p><ul class="credits">${CARS.map(a => { const [who, url] = CAR_CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(a.brand)} ${esc(a.model)}</a>: ${esc(who)}</li>`; }).join('')}</ul></details>`);
+      <button class="btn yellow" data-act="close">${tr('Schließen')}</button><details><summary>${tr('Tierfotos')}</summary><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul></details><details><summary>${tr('Autofotos')}</summary><p>${tr('Alle Autofotos stammen von Flickr (über Open Images) und stehen unter CC BY 2.0. Sie wurden zugeschnitten und verkleinert, Kennzeichen und Gesichter teils unkenntlich gemacht. Marken- und Modellnamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Hersteller.')}</p><ul class="credits">${CARS.map(a => { const [who, url] = CAR_CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(a.brand)} ${esc(a.model)}</a>: ${esc(who)}</li>`; }).join('')}</ul></details><details><summary>${tr('Produktfotos')}</summary><p>${tr('Die Produktfotos stammen von Flickr (über Open Images) und Wikimedia Commons und stehen unter CC BY 2.0, wenn nichts anderes dabeisteht. Sie wurden zugeschnitten und verkleinert, Markennamen teils unkenntlich gemacht. Markennamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Hersteller.')}</p><ul class="credits">${PRODUCTS.filter(a => BRAND_CREDITS[a.id]).map(a => { const [who, url, lic] = BRAND_CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(a.brand)}</a>: ${esc(who)}${lic ? ', ' + esc(lic) : ''}</li>`; }).join('')}</ul></details><details><summary>${tr('Spielerfotos')}</summary><p>${tr('Die Spielerfotos stammen von Wikimedia Commons und Flickr (über Open Images). Sie wurden auf das Gesicht zugeschnitten und verkleinert und stehen weiter unter der genannten Lizenz. Namen und Vereine: Wikidata, Stand Januar 2027. Quick Duel gehört zu keinem Spieler, Verein oder Verband.')}</p><ul class="credits">${PLAYERS.map(a => { const [who, url, lic] = PLAYER_CREDITS[a.id], to = licenseUrl(lic); return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(a.name)}</a>: ${esc(who)}, ${to ? `<a href="${to}" target="_blank" rel="noopener">${esc(lic)}</a>` : tr(lic)}</li>`; }).join('')}</ul></details>`);
   },
   reset() { modal(`<h2>${tr('Alles löschen?')}</h2><p>${tr('Level, Rekorde und Belohnungen sind dann endgültig weg.')}</p><button class="btn yellow" data-act="close">${tr('Behalten')}</button><button class="btn danger" data-act="reset2">${tr('Endgültig löschen')}</button>`); },
   reset2() { const settings = S.settings; S = { ...P.newState(Date.now()), settings }; pick = null; commit(); closeModal(); go(''); },
@@ -300,12 +375,12 @@ document.addEventListener('click', e => {
   if (e.target.classList.contains('veil')) return closeModal();
   const b = e.target.closest('button'); if (!b || b.closest('.duel')) return;
   const d = b.dataset;
-  if (d.go !== undefined) { play(d.go ? 'tap' : 'back'); if (d.go === 'spielen') pick = null; go(d.go); }
+  if (d.go !== undefined) { play(d.back === undefined ? 'tap' : 'back'); if (!['modus', 'solo', 'online'].includes(screen) && ['modus', 'spielen', 'solo'].includes(d.go) && d.back === undefined && !(d.go === 'solo' && screen === 'result')) pick = null; go(d.go); }
   else if (d.act) { play('tap'); ACTS[d.act](); }
   else if (d.join) { play('tap'); const o = lobby.offers().find(x => x.id === d.join); if (o) lobby.join(o); }
   else if (d.pick) { play('good', 1); choose('game', d.pick, b); }
   else if (d.diff) { play('good', 2); choose('diff', d.diff, b); }
-  else if (d.play) { play('tap'); go('spielen'); pick = { ...S.last, game: d.play }; if (screen === 'spielen') render(); }
+  else if (d.play) { play('tap'); pick = { ...S.last, game: d.play }; go('modus'); }
   else if (d.lang) { play('tap'); if (d.lang !== lang) setLang(d.lang); }
   else if (d.tab) { play('tap'); tab = d.tab; render(true); }
   else if (d.board) { play('tap'); board = d.board; render(true); }
