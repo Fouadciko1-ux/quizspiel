@@ -5,6 +5,7 @@ import { scoreMatch, decide } from './core/scoring.js';
 import { createTasks } from './games/tasks.js';
 import { gameById, diffById } from './games/catalog.js';
 import { VIEWS, preloadQuiz } from './games/views.js';
+import { preloadSpots } from './games/spot.js';
 import { act, avatar, gameArt, icon, preloadFigures, setMood, symbol } from './ui/art.js';
 import { play, buzz } from './core/audio.js';
 
@@ -15,12 +16,12 @@ import { play, buzz } from './core/audio.js';
  */
 export class Duel {
   #logs = { me: [], opp: [] }; #clock = new Clock(); #gone = false;
-  constructor({ root, setup, opponent, rival, player, settings, onFinish, onRestart, onQuit }) {
-    Object.assign(this, { root, setup, opponent, player, settings, onFinish, onRestart, onQuit });
+  constructor({ root, setup, opponent, rival, player, settings, foe, onFinish, onRestart, onQuit }) {
+    Object.assign(this, { root, setup, opponent, player, settings, foe: foe ?? '', onFinish, onRestart, onQuit });
     this.game = gameById(setup.gameId); this.diff = diffById(setup.difficulty);
     this.rival = rival ?? { name: this.diff.bot, avatar: this.diff.id };
     this.tasks = createTasks(setup.gameId, setup.difficulty, setup.seed, setup.avoid, setup.seconds);
-    this.images = this.game.mode === 'quiz' ? preloadQuiz(setup.gameId, this.tasks) : null;
+    this.images = this.game.mode === 'quiz' ? preloadQuiz(setup.gameId, this.tasks) : this.game.mode === 'spot' ? preloadSpots(this.tasks) : null;
     this.onHide = () => { if (document.hidden && !this.opponent.online) this.pause(); };
     document.addEventListener('visibilitychange', this.onHide);
   }
@@ -29,11 +30,11 @@ export class Duel {
     root.innerHTML = `<div class="duel" style="--g:${game.color}">
       <header class="hud"><div class="side me ${player.cardClass}" style="${player.cardStyle}">${avatar(player.avatar)}<div><span class="who"></span><b class="pts" id="pts-me">0</b></div></div>
         <button class="mid" id="btn-pause" aria-label="${tr('Pause')}"><b id="mid-text"></b>${icon('pause')}</button>
-        <div class="side opp">${avatar(rival.avatar)}<div><span class="who">${rival.name}</span><b class="pts" id="pts-opp">0</b></div></div></header>
+        <div class="side opp" data-foe="${this.foe}">${avatar(rival.avatar)}<div><span class="who">${rival.name}</span><b class="pts" id="pts-opp">0</b></div></div></header>
       <div class="tug" aria-hidden="true"><i></i><span class="pips"></span></div>
       <main class="stage"></main>
       <div class="cover splash"><div class="splash-half a ${player.cardClass}" style="${player.cardStyle}">${avatar(player.avatar, 'happy')}<strong class="who"></strong></div>
-        <div class="splash-half b">${avatar(rival.avatar)}<strong>${rival.name}</strong></div><span class="splash-bolt">${symbol('bolt')}</span>
+        <div class="splash-half b" data-foe="${this.foe}">${avatar(rival.avatar)}<strong>${rival.name}</strong></div><span class="splash-bolt">${symbol('bolt')}</span>
         <p class="splash-rule">${gameArt(game.id)}<span><b>${game.name}</b>${game.rule}</span></p></div></div>`;
     preloadFigures(player.avatar, rival.avatar);
     root.querySelectorAll('.who').forEach(e => { if (!e.textContent) e.textContent = player.name; });

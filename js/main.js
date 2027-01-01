@@ -10,8 +10,9 @@ import { cleanCode } from './online/net.js';
 import { ONLINE } from './config.js';
 import { FriendOpponent } from './online/friend.js';
 import { fmtMs, recap } from './games/views.js';
-import { act, preloadFigures, avatar, gameArt, icon, symbol, portrait } from './ui/art.js';
-import { confetti, countUp } from './ui/fx.js';
+import { act, startFigures, preloadFigures, setMood, avatar, gameArt, icon, symbol, portrait } from './ui/art.js';
+import { calm, confetti, countUp } from './ui/fx.js';
+import { burstAt, scene, swap, wipe } from './ui/world.js';
 import { play, music, setAudio } from './core/audio.js';
 
 const app = document.getElementById('app');
@@ -32,39 +33,41 @@ function rewardArt(r) {
   if (r.kind === 'pattern') { const c = card(S.design, r.id); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
   return `<span class="prize">${symbol(r.kind === 'star' ? 'medal' : 'trophy')}</span>`;
 }
-const chooser = id => `<div class="choose">${CHOICES.map(x => `<button class="pick" style="--g:${x.color}" data-pick="${x.id}" aria-pressed="${x.id === id}">${gameArt(x.id)}<span>${x.name}</span></button>`).join('')}</div>`;
-const secsRow = g => g.mode === 'memory' ? '' : `<label class="row secs" for="set-seconds"><span><b>${tr('Zeit pro Frage')}</b></span><input type="range" id="set-seconds" data-set="seconds" min="${SECONDS.min}" max="${SECONDS.max}" step="1" value="${S.settings.seconds}"><output for="set-seconds">${S.settings.seconds} s</output></label>`;
+const chooser = id => `<div class="choose">${CHOICES.map(x => `<button class="pick tile" style="--g:${x.color}" data-pick="${x.id}" aria-pressed="${x.id === id}">${gameArt(x.id)}<span>${x.name}</span></button>`).join('')}</div>`;
+const secsRow = g => g.mode && g.mode !== 'quiz' ? '' : `<label class="row secs" for="set-seconds"><span><b>${tr('Zeit pro Frage')}</b></span><input type="range" id="set-seconds" data-set="seconds" min="${SECONDS.min}" max="${SECONDS.max}" step="1" value="${S.settings.seconds}"><output for="set-seconds">${S.settings.seconds} s</output></label>`;
+const ruleText = g => `<p><b>${g.rule}</b></p><p>${g.note}</p>`;
+const botText = g => { const b = S.best[`${g.id}:${pick.diff}`], rec = b?.score && tr`${num(b.score)} Punkte`; return `${diffById(pick.diff).text}. ${rec ? tr`Dein Rekord: ${`<b>${rec}</b>`}` : g.id === 'zufall' ? '' : tr('Noch kein Rekord.')}`; };
 const kindLabel = r => r.kind === 'star' ? tr('Auszeichnung') : P.KINDS[r.kind].label;
 
 /* ================= Bildschirme ================= */
 const SCREENS = {
   home() {
-    const l = level(), c = card(), daily = P.dailyStatus(S), done = daily.filter(t => t.done).length, next = P.nextReward(l.level);
+    const l = level(), daily = P.dailyStatus(S), done = daily.filter(t => t.done).length, next = P.nextReward(l.level);
     return `<div class="screen home">
-      <section class="hero"><div class="half left ${c.cls}" style="${c.style}"></div><div class="half right"></div>
-        <h1>Quick Duel</h1><div class="fighter a">${avatar(S.avatar, 'happy')}</div><div class="fighter b">${avatar(S.last.diff)}</div><span class="hero-bolt">${symbol('bolt')}</span></section>
+      <section class="hero"><h1 class="logo"><span>Quick</span> <span>Duel</span></h1>
+        <div class="fighter a pad3d">${avatar(S.avatar, 'happy')}</div><div class="fighter b pad3d" data-foe="${S.last.diff}">${avatar(S.last.diff)}</div><span class="hero-bolt">${symbol('bolt')}</span></section>
       <div class="home-side">
-        <section class="status" aria-label="${tr('Dein Fortschritt')}">
+        <section class="status rise" aria-label="${tr('Dein Fortschritt')}">
           <div class="lvl"><span class="lvl-badge"><small>Level</small>${l.level}</span><div><b>${esc(S.name)}</b>${xpBar(l)}<small>${tr`${num(l.need - l.into)} XP bis Level ${l.level + 1}`}</small></div>
             <div class="next" title="${tr('Nächste Belohnung')}">${rewardArt(next)}<small>Level ${next.level}</small></div></div>
           <dl><div><dt>${tr('Siege')}</dt><dd>${num(S.wins)}</dd></div><div><dt>${tr('Punkte')}</dt><dd>${num(S.points)}</dd></div><div><dt>${tr('Belohnungen')}</dt><dd>${P.unlockedCount(l.level)}</dd></div></dl>
         </section>
-        <button class="btn red big" data-go="spielen">${icon('play')}${tr('SPIELEN')}</button>
-        <button class="btn yellow friend" data-go="online">${symbol('friends')}<span>${tr('MIT FREUND SPIELEN')}<small id="friend-note">${friendNote()}</small></span></button>
-        <nav class="menu"><button class="btn" data-go="minispiele">${symbol('tiles')}${tr('MINISPIELE')}</button><button class="btn" data-go="profil">${symbol('user')}${tr('MEIN PROFIL')}</button>
+        <button class="btn red big rise" style="--i:1" data-go="spielen">${icon('play')}${tr('SPIELEN')}</button>
+        <button class="btn yellow friend rise" style="--i:2" data-go="online">${symbol('friends')}<span>${tr('MIT FREUND SPIELEN')}<small id="friend-note">${friendNote()}</small></span></button>
+        <nav class="menu rise" style="--i:3"><button class="btn" data-go="minispiele">${symbol('tiles')}${tr('MINISPIELE')}</button><button class="btn" data-go="profil">${symbol('user')}${tr('MEIN PROFIL')}</button>
           <button class="btn" data-go="rangliste">${symbol('trophy')}${tr('RANGLISTE')}</button><button class="btn" data-go="einstellungen">${symbol('gear')}${tr('EINSTELLUNGEN')}</button></nav>
-        <button class="daily-link" data-act="daily"><span>${tr('Tagesaufgaben')}</span><span class="ticks">${daily.map(t => `<i class="${t.done ? 'on' : ''}">${t.done ? icon('check') : ''}</i>`).join('')}</span><b>${done}/3</b></button>
+        <button class="daily-link rise" style="--i:4" data-act="daily"><span>${tr('Tagesaufgaben')}</span><span class="ticks">${daily.map(t => `<i class="${t.done ? 'on' : ''}">${t.done ? icon('check') : ''}</i>`).join('')}</span><b>${done}/3</b></button>
         <p class="legal"><a href="${page('impressum')}">${tr('Impressum')}</a><a href="${page('datenschutz')}">${tr('Datenschutz')}</a><a href="${page('datenschutz')}#cookies">${tr('Cookies')}</a></p>
       </div></div>`;
   },
   spielen() {
     pick ??= { ...S.last };
-    const g = choiceById(pick.game), b = S.best[`${g.id}:${pick.diff}`], rec = b?.score && tr`${num(b.score)} Punkte`;
+    const g = choiceById(pick.game);
     return `<div class="screen setup">${top(tr('Dein Duell'))}<div class="body">
       <div class="col"><h2>${tr('Minispiel')}</h2>${chooser(g.id)}${secsRow(g)}
-        <div class="rule" style="--g:${g.color}"><p><b>${g.rule}</b></p><p>${g.note}</p></div></div>
+        <div class="rule">${ruleText(g)}</div></div>
       <div class="col"><h2>${tr('Gegner')}</h2><div class="bots">${DIFFS.map(d => `<button class="bot" data-diff="${d.id}" aria-pressed="${d.id === pick.diff}">${avatar(d.id, d.id === pick.diff ? 'happy' : 'normal')}<b>${d.name}</b><small>${d.bot}</small></button>`).join('')}</div>
-        <p class="bot-text">${diffById(pick.diff).text}. ${rec ? tr`Dein Rekord: ${`<b>${rec}</b>`}` : g.id === 'zufall' ? '' : tr('Noch kein Rekord.')}</p></div></div>
+        <p class="bot-text">${botText(g)}</p></div></div>
       <footer class="actions"><button class="btn red big" data-act="start">${icon('bolt')}${tr('DUELL STARTEN')}</button></footer></div>`;
   },
   online() {
@@ -91,10 +94,10 @@ const SCREENS = {
       <footer class="actions"><button class="btn red big" data-act="host" ${lobby.status === 'on' || lobby.codes ? '' : 'disabled'}>${icon('bolt')}${lobby.status === 'on' || lobby.codes ? tr('DUELL ERSTELLEN') : tr('Verbinde …')}</button></footer></div>`;
   },
   minispiele() {
-    return `<div class="screen">${top(tr('Minispiele'))}<div class="body games">${CHOICES.map(g => {
+    return `<div class="screen">${top(tr('Minispiele'))}<div class="body games">${CHOICES.map((g, i) => {
       const w = S.perGame[g.id] ?? { games: 0, wins: 0 }, v = Math.max(0, ...DIFFS.map(d => S.best[`${g.id}:${d.id}`]?.score ?? 0));
       const stat = g.id === 'zufall' ? tr`Eines der ${GAMES.length} Spiele` : w.games ? v ? tr`${num(w.wins)} von ${num(w.games)} gewonnen, Rekord ${num(v)}` : tr`${num(w.wins)} von ${num(w.games)} gewonnen` : tr('Noch nicht gespielt');
-      return `<button class="game" style="--g:${g.color}" data-play="${g.id}"><span class="game-art">${gameArt(g.id)}</span><span class="game-text"><b>${g.name}</b><span>${g.rule}</span><small>${stat}</small></span></button>`; }).join('')}</div></div>`;
+      return `<button class="game tile rise" style="--g:${g.color};--i:${i}" data-play="${g.id}"><span class="game-art">${gameArt(g.id)}</span><span class="game-text"><b>${g.name}</b><span>${g.short ?? tr('Lass dich überraschen')}</span><small>${stat}</small></span></button>`; }).join('')}</div></div>`;
   },
   profil() {
     const l = level(), c = card(), stars = P.starsAt(l.level);
@@ -121,7 +124,7 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', tr('Vibration'), tr('Kurzes Brummen bei Treffern und Fehlern')) : ''}
       ${sw('adaptive', tr('Gegner passt sich an'), tr('Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer'))}
       <claude-share hidden class="row share"><b>${tr('Spiel teilen')}</b></claude-share>
-      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.4. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
+      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.5. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
   },
 };
 const TABS = {
@@ -142,18 +145,19 @@ const TABS = {
 
 /* ================= Ergebnis ================= */
 function showResult(r) {
-  const p = P.applyMatch(S, r), g = gameById(r.gameId), d = diffById(r.difficulty), quiz = g.mode === 'quiz', from = P.levelInfo(S.xp);
+  const p = P.applyMatch(S, r), g = gameById(r.gameId), d = diffById(r.difficulty), quiz = g.mode === 'quiz', spot = g.mode === 'spot', from = P.levelInfo(S.xp);
   const rival = r.rival ?? { name: d.bot, avatar: d.id };
   S = p.state; save(S); screen = 'result';
   const won = r.outcome === 'win', lost = r.outcome === 'loss', c = card(), l = level(), xp = p.gains.reduce((n, x) => n + x.xp, 0);
   const best = S.best[`${g.id}:${d.id}`], rec = tr`${num(best.score)} Punkte`;
   const tag = w => r.outcome === 'draw' ? tr('Unentschieden') : w ? tr('Gewinner') : tr('Verlierer');
-  const side = (cls, id, name, s, w) => `<div class="duelist ${cls} ${w ? 'winner' : ''}" ${cls.startsWith('me') ? `style="${c.style}"` : ''}><span class="tag">${tag(w)}</span>${avatar(id, w ? 'happy' : r.outcome === 'draw' ? 'normal' : 'sad')}<b>${esc(name)}</b><strong data-count="${s.points}">0</strong><small>${tr('Punkte')}</small></div>`;
+  const foe = cls => (cls === 'opp' && !r.rival ? ` data-foe="${d.id}"` : '');
+  const side = (cls, id, name, s, w) => `<div class="duelist ${cls} ${w ? 'winner' : ''}"${foe(cls)} ${cls.startsWith('me') ? `style="${c.style}"` : ''}><span class="tag">${tag(w)}</span>${avatar(id, w ? 'cheer' : r.outcome === 'draw' ? 'normal' : 'lost')}<b>${esc(name)}</b><strong data-count="${s.points}">0</strong><small>${tr('Punkte')}</small></div>`;
   const row = (n, a, b) => `<tr><td>${a}</td><th scope="row">${n}</th><td>${b}</td></tr>`;
-  app.innerHTML = `<div class="screen result ${r.outcome}"><div class="body">
+  scene(r.outcome); swap(app, `<div class="screen result ${r.outcome}"><div class="body">
     <div class="col"><h1>${won ? tr('Gewonnen!') : lost ? tr('Verloren') : tr('Unentschieden')}</h1>
       <div class="podium">${side('me ' + c.cls, S.avatar, S.name, r.me, won)}${side('opp', rival.avatar, rival.name, r.opp, lost)}</div>
-      <table class="compare"><tbody>${row('Ø ' + g.unit, fmtMs(r.me.avgMs), fmtMs(r.opp.avgMs))}${row(quiz ? tr('Schnellste Antwort') : tr('Schnellstes Feld'), fmtMs(r.me.bestMs), fmtMs(r.opp.bestMs))}${row(quiz ? tr('Richtig') : tr('Richtige Folgen'), r.me.correct, r.opp.correct)}${row(quiz ? tr('Falsch') : tr('Fehler'), r.me.wrong, r.opp.wrong)}</tbody></table>
+      <table class="compare"><tbody>${row('Ø ' + g.unit, fmtMs(r.me.avgMs), fmtMs(r.opp.avgMs))}${row(quiz ? tr('Schnellste Antwort') : spot ? tr('Schnellstes Bild') : tr('Schnellstes Feld'), fmtMs(r.me.bestMs), fmtMs(r.opp.bestMs))}${row(quiz ? tr('Richtig') : spot ? tr('Gefunden') : tr('Richtige Folgen'), r.me.correct, r.opp.correct)}${row(quiz ? tr('Falsch') : spot ? tr('Fehltipps') : tr('Fehler'), r.me.wrong, r.opp.wrong)}</tbody></table>
       <p class="record ${p.record ? 'new' : ''}">${symbol('trophy')}<span>${p.record ? (p.oldBest == null ? tr('Erster Rekord') : tr('Neuer Rekord!')) : tr('Dein Rekord')}<small>${g.name}, ${d.name}</small></span><b>${rec}</b></p></div>
     <div class="col">
       <section class="gain"><div class="gain-head"><b>Level <span id="lv">${from.level}</span></b><b>+${num(xp)} XP</b></div><span class="bar"><i id="xpbar" style="width:${100 * from.into / from.need}%"></i></span>
@@ -161,9 +165,9 @@ function showResult(r) {
       ${p.after > p.before ? `<section class="levelup"><h2>${tr`Level ${p.after} erreicht!`}</h2>${p.unlocked.map(u => `<div class="unlock"><span class="path-art">${rewardArt(u)}</span><span class="rname">${u.name}<small>${tr`${kindLabel(u)} freigeschaltet`}</small></span>${u.kind === 'star' ? '' : `<button class="btn small" data-wear="${u.kind}:${u.id}">${tr('Anlegen')}</button>`}</div>`).join('')}</section>` : ''}
       ${quiz && r.missed.length ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul>${r.missed.map(t => recap(g.id, t)).map(m => `<li>${m.img ? `<img src="${m.img}" alt="">` : gameArt(g.id)}<span>${m.lines ? m.lines.map(([n, v, ok]) => (ok ? `<b>${n}: ${v}</b>` : `${n}: ${v}`)).join('<br>') : `${m.title ? `${m.title} ` : ''}<b>${m.answer}</b>`}</span></li>`).join('')}</ul></section>` : ''}
     </div></div>
-    <footer class="actions"><button class="btn red big" data-act="${r.online ? 'rematch' : 'again'}">${icon('bolt')}${!r.online && S.last.game === 'zufall' ? tr('NÄCHSTER ZUFALL') : tr('REVANCHE')}</button><div class="pairbtn"><button class="btn" data-go="${r.online ? 'online' : 'spielen'}">${tr('Anderes Duell')}</button><button class="btn" data-go="">${tr('Hauptmenü')}</button></div></footer></div>`;
+    <footer class="actions"><button class="btn red big" data-act="${r.online ? 'rematch' : 'again'}">${icon('bolt')}${!r.online && S.last.game === 'zufall' ? tr('NÄCHSTER ZUFALL') : tr('REVANCHE')}</button><div class="pairbtn"><button class="btn" data-go="${r.online ? 'online' : 'spielen'}">${tr('Anderes Duell')}</button><button class="btn" data-go="">${tr('Hauptmenü')}</button></div></footer></div>`, 1);
   app.querySelectorAll('[data-count]').forEach(e => countUp(e, +e.dataset.count));
-  play(won ? 'win' : lost ? 'lose' : 'draw'); if (won) confetti(app);
+  play(won ? 'win' : lost ? 'lose' : 'draw'); if (won) { confetti(app); setTimeout(() => { const w = app.querySelector('.winner .avatar'); if (w) burstAt(w, 26, 120); }, 420); }
   setTimeout(() => {
     const bar = document.getElementById('xpbar'); if (!bar) return;
     if (p.after > p.before) { bar.style.width = '100%'; setTimeout(() => { if (!bar.isConnected) return; play('level'); document.getElementById('lv').textContent = p.after; bar.style.transition = 'none'; bar.style.width = 0; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = `${100 * l.into / l.need}%`; }, 750); }
@@ -173,7 +177,7 @@ function showResult(r) {
 
 /* ================= Navigation & Eingaben ================= */
 /** Einladungslink …#duell-K7PQ4: direkt beitreten */
-setTimeout(() => preloadFigures(...DIFFS.map(d => d.id)), 600); // Gegner stehen in der Auswahl sofort bereit
+setTimeout(() => preloadFigures(...DIFFS.map(d => d.id)), 1200); // Gegner stehen in der Auswahl sofort bereit
 function invited() {
   const code = cleanCode(/^#duell-(\w+)$/.exec(location.hash)?.[1]); if (!code) return false;
   history.replaceState(null, '', '#online'); render(); lobby.seek(code); return true;
@@ -184,9 +188,25 @@ function render(keep = false) {
   if (duel) { duel.destroy(); duel = null; }
   if (name !== 'online') lobby.leave(); // wer weggeht, wartet nicht mehr
   if (!keep) closeModal();
-  app.innerHTML = SCREENS[name]();
-  if (keep && screen === name) { app.firstElementChild.classList.add('still'); const b = app.querySelector('.body'); if (b) b.scrollTop = old; }
-  screen = name; music(true);
+  const same = screen === name, side = app.querySelector('.choose')?.scrollLeft ?? 0;
+  swap(app, SCREENS[name](), same || !screen ? 0 : name === 'home' ? -1 : screen === 'home' || name === 'spielen' ? 1 : -1);
+  if (keep && same) { const b = app.querySelector('.body'), c = app.querySelector('.choose'); if (b) b.scrollTop = old; if (c) c.scrollLeft = side; }
+  else showPicked();
+  screen = name; tint(name); music(true);
+}
+// Im Auswahl-Bildschirm färbt das gewählte Spiel die ganze Welt
+const tint = name => scene(name, (name === 'spielen' || name === 'online') && pick ? choiceById(pick.game).color : null);
+function showPicked(smooth) { const c = app.querySelector('.choose'), b = c?.querySelector('[aria-pressed=true]'); if (b) c.scrollTo({ left: b.offsetLeft - c.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: smooth && !calm() ? 'smooth' : 'instant' }); }
+/** Auswahl ändern, ohne neu zu zeichnen: so laufen die Animationen der Figuren und Kacheln weiter */
+function choose(key, value, button) {
+  const g0 = choiceById(pick.game); pick[key] = value; const g = choiceById(pick.game), fresh = (el, html) => { if (!el) return; el.innerHTML = html; el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); };
+  const list = button.parentElement.children; for (const b of list) b.setAttribute('aria-pressed', b === button);
+  if (key === 'game') {
+    button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop'); setTimeout(() => button.classList.remove('pop'), 1450); showPicked(true); tint(screen); fresh(app.querySelector('.rule'), ruleText(g));
+    if (!secsRow(g) !== !secsRow(g0)) { app.querySelector('.secs')?.remove(); app.querySelector('.choose').insertAdjacentHTML('afterend', secsRow(g)); }
+    act(app.querySelector('.bot[aria-pressed=true] .fig'), 'greet');
+  } else for (const b of list) { const f = b.querySelector('.fig'); if (f) { setMood(f, b === button ? 'happy' : 'normal'); if (b === button) act(f, 'pick'); } }
+  const t = app.querySelector('.bot-text'); if (t) fresh(t, botText(g)); burstAt(button, key === 'game' ? 14 : 20);
 }
 function go(name) { if (location.hash.slice(1) === name) render(); else location.hash = name; }
 addEventListener('hashchange', () => { if (!lobby.codes || !invited()) render(); });
@@ -198,11 +218,11 @@ function startDuel() {
   duel = new Duel({
     root: app, setup: newSetup(game, pick.diff, S.settings.seconds),
     opponent: new AiOpponent({ adapt: P.adaptOf(S, game, pick.diff) }),
-    player: { name: S.name, avatar: S.avatar, cardClass: c.cls, cardStyle: c.style },
+    player: { name: S.name, avatar: S.avatar, cardClass: c.cls, cardStyle: c.style }, foe: pick.diff,
     onFinish: r => { duel = null; showResult(r); }, onRestart: () => { duel = null; startDuel(); }, onQuit: () => { duel = null; go('spielen'); },
   });
-  if (duel.game.mode === 'quiz') { P.remember(S, game, duel.tasks.map(t => t.id)); commit(); }
-  duel.run();
+  if (duel.game.mode !== 'memory') { P.remember(S, game, duel.tasks.map(t => t.id)); commit(); }
+  scene('duel', duel.game.color); wipe(app, () => duel.run());
 }
 /* ================= Online ================= */
 const friendNote = () => { const o = lobby.offers()[0]; return o ? tr`${esc(o.name)} wartet auf dich!` : tr('Online, jeder am eigenen Gerät'); };
@@ -241,8 +261,8 @@ function startFriendDuel(match) {
     player: { name: S.name, avatar: S.avatar, cardClass: c.cls, cardStyle: c.style },
     onFinish: r => { duel = null; showResult({ ...r, online: true, rival: foe }); lobby.onChange(); }, onQuit: () => { duel = null; go('online'); },
   });
-  if (duel.game.mode === 'quiz') { P.remember(S, match.setup.gameId, duel.tasks.map(t => t.id)); commit(); }
-  duel.run();
+  if (duel.game.mode !== 'memory') { P.remember(S, match.setup.gameId, duel.tasks.map(t => t.id)); commit(); }
+  scene('duel', duel.game.color); wipe(app, () => duel.run());
 }
 function modal(html) {
   const m = document.getElementById('modal'); m.innerHTML = `<div class="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
@@ -269,9 +289,9 @@ const ACTS = {
     if (!duel) go('online');
   },
   async credits() {
-    const { CREDITS } = await import('./data/credits.js'), { ANIMALS } = await import('./data/animals.js');
+    const [{ CREDITS }, { ANIMALS }, { CAR_CREDITS }, { CARS }] = await Promise.all(['credits', 'animals', 'credits-cars', 'cars'].map(n => import(`./data/${n}.js`)));
     modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('„Mehr oder Weniger“: Einwohnerzahlen 2025 von der Weltbank (World Development Indicators, CC BY 4.0), Flächen aus dem CIA World Factbook (gemeinfrei).')}</p><p>${tr('Fußball-Quiz: Stand Dezember 2026. Vereins- und Spielernamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Verein oder Verband.')}</p><p>${tr('Schrift: Urbanist (SIL Open Font License).')}</p>
-      <button class="btn yellow" data-act="close">${tr('Schließen')}</button><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul>`);
+      <button class="btn yellow" data-act="close">${tr('Schließen')}</button><details><summary>${tr('Tierfotos')}</summary><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul></details><details><summary>${tr('Autofotos')}</summary><p>${tr('Alle Autofotos stammen von Flickr (über Open Images) und stehen unter CC BY 2.0. Sie wurden zugeschnitten und verkleinert, Kennzeichen und Gesichter teils unkenntlich gemacht. Marken- und Modellnamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Hersteller.')}</p><ul class="credits">${CARS.map(a => { const [who, url] = CAR_CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(a.brand)} ${esc(a.model)}</a>: ${esc(who)}</li>`; }).join('')}</ul></details>`);
   },
   reset() { modal(`<h2>${tr('Alles löschen?')}</h2><p>${tr('Level, Rekorde und Belohnungen sind dann endgültig weg.')}</p><button class="btn yellow" data-act="close">${tr('Behalten')}</button><button class="btn danger" data-act="reset2">${tr('Endgültig löschen')}</button>`); },
   reset2() { const settings = S.settings; S = { ...P.newState(Date.now()), settings }; pick = null; commit(); closeModal(); go(''); },
@@ -283,8 +303,8 @@ document.addEventListener('click', e => {
   if (d.go !== undefined) { play(d.go ? 'tap' : 'back'); if (d.go === 'spielen') pick = null; go(d.go); }
   else if (d.act) { play('tap'); ACTS[d.act](); }
   else if (d.join) { play('tap'); const o = lobby.offers().find(x => x.id === d.join); if (o) lobby.join(o); }
-  else if (d.pick) { play('tap'); pick.game = d.pick; render(true); act(app.querySelector('.bot[aria-pressed=true] .fig'), 'greet'); }
-  else if (d.diff) { play('tap'); pick.diff = d.diff; render(true); act(app.querySelector('.bot[aria-pressed=true] .fig'), 'jump'); }
+  else if (d.pick) { play('good', 1); choose('game', d.pick, b); }
+  else if (d.diff) { play('good', 2); choose('diff', d.diff, b); }
   else if (d.play) { play('tap'); go('spielen'); pick = { ...S.last, game: d.play }; if (screen === 'spielen') render(); }
   else if (d.lang) { play('tap'); if (d.lang !== lang) setLang(d.lang); }
   else if (d.tab) { play('tap'); tab = d.tab; render(true); }
@@ -305,6 +325,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // aktivie
 
 setAudio(S.settings);
 render();
+startFigures(calm());
 try { sessionStorage.removeItem('boot'); } catch { /* egal */ }
 lobby.connect(S).then(() => lobby.codes && invited());
 connectCloud(() => S, next => { S = next; setAudio(S.settings); lobby.profile(S); if (['home', 'minispiele', 'rangliste'].includes(screen)) render(true); });

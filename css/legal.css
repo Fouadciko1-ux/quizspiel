@@ -2,5 +2,5 @@
 html,body{height:auto;overflow:auto}body{user-select:text;-webkit-user-select:text}
 main{max-width:720px;margin:auto;padding:calc(18px + var(--pt)) var(--pr) calc(32px + var(--pb)) var(--pl);overflow-wrap:break-word}
 h1{font-size:34px;margin:14px 0 12px}h2{font-size:23px;margin:26px 0 8px}p,ul{margin:0 0 10px}ul{list-style:disc;padding-left:22px}
-body{background:linear-gradient(#0f1b55,#060a20) fixed}h1,h2{color:#ffe3a0}a{color:#9db8ff}a.btn{color:inherit;width:auto;display:inline-flex}
+body{background:linear-gradient(168deg,#2f5fe0,#5b2fc4 55%,#0f6f9c) fixed}h1,h2{color:#ffe9a8}a{color:#d6e6ff}a.btn{color:inherit;width:auto;display:inline-flex}
 nav{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:14px}nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:800}

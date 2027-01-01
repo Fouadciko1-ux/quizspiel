@@ -5,6 +5,8 @@ import { play, buzz } from '../core/audio.js';
 import { onTap, floatText } from '../ui/fx.js';
 import { icon, portrait } from '../ui/art.js';
 import { quizPoints } from '../core/scoring.js';
+import { spot } from './spot.js';
+import { loadImage } from './load.js';
 import { STATS_YEAR } from '../data/stats.js';
 
 export const fmtMs = ms => ms == null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
@@ -61,12 +63,13 @@ export async function memory(ctx) {
   }
 }
 
-/* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine, Fußball, Vergleich ================= */
+/* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine, Autos, Fußball, Vergleich ================= */
 const QUIZ = {
   laender: { dir: 'flags', ask: tr('Welches Land ist das?'), alt: tr('Flagge des gesuchten Landes') },
   staedte: { dir: 'flags', ask: tr('Wie heißt die Hauptstadt?'), alt: tr('Flagge des Landes') },
   tiere: { dir: 'animals', ask: tr('Welches Tier ist das?'), alt: tr('Foto des gesuchten Tieres') },
   vereine: { dir: 'clubs', ask: tr('Welcher Verein ist das?'), alt: tr('Logo des gesuchten Vereins') },
+  autos: { dir: 'cars', ask: tr('Welche Automarke ist das?'), alt: tr('Foto des gesuchten Autos') },
   fussball: { text: true, ask: tr('Tippe auf die richtige Antwort') },
   vergleich: { text: true, ask: tr('Tippe auf das richtige Land') },
 };
@@ -85,19 +88,10 @@ const factOf = (task, k) => METRIC[task.by].text(task.values[k]);
 /** Zeile für „Zum Merken“ im Ergebnis: Bild und Text */
 export function recap(gameId, task) {
   if (task.values) return { img: flag(task.flags[task.options.indexOf(task.answer)]), lines: task.options.map((o, k) => [tr(o), factOf(task, k), o === task.answer]) };
-  return { img: gameId === 'fussball' ? null : quizImage(gameId, task.id), title: task.title && tr(task.title) + (gameId === 'fussball' ? '' : ':'), answer: tr(task.answer) };
+  return { img: gameId === 'fussball' ? null : quizImage(gameId, task.id), title: task.title && tr(task.title) + (gameId === 'fussball' ? '' : ':'), answer: tr(task.answer) + (task.model ? ' ' + task.model : '') };
 }
 const LETTERS = 'ABCD';
 
-/** Lädt ein Bild vollständig, bevor die Zeit läuft. Liefert null, wenn es auch beim zweiten Versuch fehlt. */
-function loadImage(src, tries = 2) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => img.decode().then(() => resolve(img), () => resolve(img));
-    img.onerror = () => (tries > 1 ? setTimeout(() => loadImage(src + '?neu', tries - 1).then(resolve), 700) : resolve(null));
-    img.src = src; setTimeout(() => resolve(null), 12000);
-  });
-}
 /** Startet das Laden aller Bilder eines Duells (schon während der Vorstellung). */
 export const preloadQuiz = (gameId, tasks) => tasks.map(t =>
   gameId === 'fussball' ? Promise.resolve(true) // nur Text
@@ -168,13 +162,13 @@ export async function quiz(ctx) {
     if (task.values) buttons.forEach((b, k) => { b.querySelector('.fact').textContent = factOf(task, k); });
     if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${portrait(oppId)}</em>`);
     state.textContent = opp.ok ? tr`${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? tr`${oppName}: Zeit abgelaufen` : tr`${oppName}: falsch`;
-    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
+    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : task.model ? `${tr(task.answer)} ${task.model}` : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
     ask.dataset.r = me.ok ? 'ok' : 'bad';
     if (me.ok) { play('good', 3); floatText(stage, '+' + quizPoints(me)); buzz(20); } else { play('bad'); buzz([60, 40, 60]); }
-    await clock.wait(task.note || task.values ? 2900 : me.ok ? 1500 : 2100);
+    await clock.wait(task.note || task.values ? 2900 : me.ok ? (task.model ? 1900 : 1500) : 2100);
     delete ask.dataset.r; list.classList.remove('solved');
   }
   removeEventListener('keydown', onKey);
 }
 
-export const VIEWS = { quiz, memory };
+export const VIEWS = { quiz, memory, spot };

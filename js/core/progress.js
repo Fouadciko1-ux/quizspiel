@@ -115,6 +115,8 @@ export const ACHIEVEMENTS = [
   ['verein100', 'Fußballkenner', 'Erkenne 100 Vereine', 100, s => solved(s, 'vereine'), 150],
   ['fuss100', 'Fußballprofessor', 'Beantworte 100 Fußballfragen richtig', 100, s => solved(s, 'fussball'), 150],
   ['mehr100', 'Weltvermesser', 'Vergleiche 100 Länderpaare richtig', 100, s => solved(s, 'vergleich'), 150],
+  ['auto100', 'Autokenner', 'Erkenne 100 Automarken', 100, s => solved(s, 'autos'), 150],
+  ['diff100', 'Adlerauge', 'Finde 100 Unterschiede', 100, s => solved(s, 'unterschied'), 150],
   ['quiz10', 'Volle Punktzahl', 'Beantworte 10 von 10 Quizfragen richtig', 10, s => Math.max(0, ...GAMES.filter(g => g.mode === 'quiz').map(g => s.perGame[g.id]?.most ?? 0)), 200],
   ['clean1', 'Fehlerfrei', 'Gewinne ohne einen Fehler', 1, s => s.flawless, 50],
   ['clean25', 'Perfektionist', 'Gewinne 25-mal ohne Fehler', 25, s => s.flawless, 300],
@@ -133,7 +135,7 @@ export const ACHIEVEMENTS = [
   ['days7', 'Eine Woche Feuer', 'Spiele 7 Tage in Folge', 7, s => s.dayStreak, 200],
 ].filter(([id]) => id !== 'verein100' || gameById('vereine')).map(([id, name, text, goal, of, xp]) => ({ id, name: tr(name), text: tr(text), goal, of, xp }));
 
-export const isFlawless = r => r.outcome === 'win' && r.me.wrong === 0;
+export const isFlawless = r => r.outcome === 'win' && r.me.wrong === 0 && !r.me.open;
 export const adaptOf = (state, gameId, diff) => (state.settings.adaptive ? state.adapt[`${gameId}:${diff}`] ?? 0 : 0);
 
 /** Verbucht ein beendetes Duell. Verändert state nicht, sondern liefert einen neuen. */
@@ -188,7 +190,7 @@ export function applyMatch(prev, r, now = new Date()) {
 
 /** Merkt sich die zuletzt gezeigten Motive (älteste zuerst), damit sie sich nicht ständig wiederholen. */
 // Im Fußball-Quiz gibt es viel mehr Fragen als Flaggen oder Tiere, also merkt es sich auch mehr
-export const recentMax = id => ({ fussball: 400, vergleich: 200 }[id] ?? 80);
+export const recentMax = id => ({ fussball: 400, vergleich: 200, autos: 300, unterschied: 7 }[id] ?? 80);
 export function remember(state, gameId, ids) {
   const old = (state.recent[gameId] ?? []).filter(id => !ids.includes(id));
   state.recent[gameId] = [...old, ...ids].slice(-recentMax(gameId));

@@ -7,6 +7,8 @@ import { ANIMALS, CONFUSABLE } from '../data/animals.js';
 import { CLUBS, SIMILAR } from '../data/clubs.js';
 import { FOOTBALL, TOPICS } from '../data/football.js';
 import { STATS } from '../data/stats.js';
+import { CARS, MAKES, SISTERS } from '../data/cars.js';
+import { SCENES } from '../data/spots.js';
 
 export const QUESTIONS = 10;
 
@@ -149,6 +151,43 @@ function vergleich(rng, diff, avoid) {
 }
 const pairId = (by, a, b) => [by, ...[a.id, b.id].sort()].join('-');
 
-const MAKERS = { memory, laender, staedte, tiere, vereine, fussball, vergleich };
+/* ---------- Automarken ---------- */
+const sister = pairs(SISTERS);
+function autos(rng, diff, avoid) {
+  const seen = new Map(avoid.map((id, i) => [id, i])), brands = new Set(), out = [];
+  // Ansichten gemischt: von vorn, von hinten, von der Seite. Jede Marke kommt höchstens einmal vor.
+  for (const view of rng.shuffle([...'vvvvvhhhss'])) {
+    const level = pickLevel(rng, CLUB_MIX[diff]), open = CARS.filter(c => c.tier === level && !brands.has(c.brand)), fresh = open.filter(c => !seen.has(c.id)), mine = fresh.filter(c => c.view === view);
+    // Erst die Marke, dann das Foto: so kommen Marken mit wenigen Fotos genauso oft dran
+    const from = mine.length ? mine : fresh.length ? fresh : open.sort((a, b) => seen.get(a.id) - seen.get(b.id)).slice(0, 1), brand = rng.pick([...new Set(from.map(c => c.brand))]);
+    const car = rng.pick(from.filter(c => c.brand === brand)); brands.add(brand); out.push(car);
+  }
+  return out.sort((a, b) => a.tier - b.tier).map(c => {
+    const others = MAKES.filter(m => m.name !== c.brand && !sister(m.name, c.brand)), known = upTo(Math.max(2, c.tier), others);
+    const region = rng.shuffle(near(c, known, 'region')), any = rng.shuffle(known), rare = rng.shuffle(known.filter(m => m.tier >= c.tier - 1));
+    const list = (diff === 'medium' ? [...region.slice(0, 1), ...any] : [...region.slice(0, 2), ...(c.tier > 2 ? rare : []), ...any]).map(m => m.name);
+    return { ...question(rng, c, c.brand, wrongAnswers(c.brand, list)), tier: Math.min(3, c.tier), model: c.model };
+  });
+}
+
+/* ---------- Finde den Unterschied ---------- */
+export const SPOT_ROUNDS = { medium: [[3, 30], [5, 45], [5, 45]], hard: [[7, 60], [7, 60]], extreme: [[10, 90], [10, 90]] }; // Unterschiede, Sekunden
+export const MISS_MS = 3000; // Zeitabzug je Fehltipp
+// Wie gern eine Stufe große (1), mittlere (2) und kleine (3) Unterschiede nimmt
+const SPOT_TIERS = { 3: [1, 0.25, 0], 5: [0.7, 1, 0.35], 7: [0.15, 1, 0.9], 10: [0.03, 0.55, 1] };
+function unterschied(rng, diff, avoid) {
+  const seen = new Map(avoid.map((id, i) => [id, i])), scenes = rng.shuffle(SCENES).sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1));
+  return SPOT_ROUNDS[diff].map(([count, seconds], i) => {
+    const scene = scenes[i], like = SPOT_TIERS[count];
+    // Gewichtet mischen und der Reihe nach nehmen, was sich nicht gegenseitig überdeckt. Reicht es einmal nicht, neu mischen
+    const hides = (a, b) => scene.clash.some(([x, y]) => (x === a.n && y === b.n) || (x === b.n && y === a.n)); let take = [];
+    for (let k = 0; k < 40 && take.length < count; k++) {
+      take = []; for (const { s } of scene.spots.map(s => ({ s, key: rng.next() ** (1 / Math.max(0.001, like[s.tier - 1])) })).sort((a, b) => b.key - a.key)) if (take.length < count && !take.some(t => hides(s, t))) take.push(s);
+    }
+    return { id: scene.id, flip: rng.chance(0.5), spots: take.map(s => ({ ...s, side: rng.int(0, 1) })), limit: seconds * 1000 };
+  });
+}
+
+const MAKERS = { memory, laender, staedte, tiere, vereine, fussball, vergleich, autos, unterschied };
 /** avoid: Motive, die der Spieler zuletzt gesehen hat. Gehört zum Setup, damit ein zweites Gerät dieselben Aufgaben erhält. */
-export const createTasks = (gameId, diff, seed, avoid = [], seconds = SECONDS.start) => MAKERS[gameId](createRng(seed), diff, avoid).map(t => ({ ...t, limit: seconds * 1000 }));
+export const createTasks = (gameId, diff, seed, avoid = [], seconds = SECONDS.start) => MAKERS[gameId](createRng(seed), diff, avoid).map(t => ({ limit: seconds * 1000, ...t }));

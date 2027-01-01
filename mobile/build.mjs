@@ -14,7 +14,7 @@ async function edit(path, ...pairs) {
   await writeFile(www(path), s);
 }
 await rm(www(''), { recursive: true, force: true }); await mkdir(www(''), { recursive: true });
-for (const p of ['index.html', 'impressum.html', 'datenschutz.html', 'nutzung.html', 'imprint.html', 'privacy.html', 'terms.html', 'css', 'js', 'fonts', 'flags', 'animals', 'art', ...(clubs ? ['clubs'] : [])]) await cp(web(p), www(p), { recursive: true });
+for (const p of ['index.html', 'impressum.html', 'datenschutz.html', 'nutzung.html', 'imprint.html', 'privacy.html', 'terms.html', 'css', 'js', 'fonts', 'flags', 'animals', 'cars', 'suche', 'art', ...(clubs ? ['clubs'] : [])]) await cp(web(p), www(p), { recursive: true });
 if (!clubs) {
   await edit('js/config.js', ['export const HIDDEN = [];', "export const HIDDEN = ['vereine'];"]);
   await writeFile(www('js/data/clubs.js'), 'export const CLUBS = [], SIMILAR = [];\n');

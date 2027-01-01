@@ -10,6 +10,10 @@ export function cleanEvent(raw, i, task, mode) {
     const len = task.seq.length, taps = int(raw.taps, 0, len); if (taps === null) return null;
     return { i, taps, done: taps === len, ms: Math.min(2500 + 1200 * len, Math.max(0, Math.round(raw.ms))) };
   }
+  if (mode === 'spot') {
+    const n = task.spots.length, found = int(raw.found, 0, n), misses = int(raw.misses, 0, 99); if (found === null || misses === null) return null;
+    return { i, found, misses, done: found === n, ms: found === n ? Math.min(task.limit, Math.max(0, Math.round(raw.ms))) : task.limit };
+  }
   const pick = raw.pick === null ? null : int(raw.pick, 0, task.options.length - 1); if (pick === null && raw.pick !== null) return null;
   return { i, ms: Math.min(task.limit, Math.max(0, Math.round(raw.ms))), pick, ok: pick !== null && task.options[pick] === task.answer };
 }
@@ -33,7 +37,7 @@ export class FriendOpponent {
     this.#skip = all.size; return all;
   }
   async sync(i) { this.#play.at = i; this.#push(); await this.#waitFor(p => p.at >= i); }
-  begin(i) { this.#round = i; this.#got = false; this.#prog = 0; this.#until = Date.now() + STALLED; this.#check(); }
+  begin(i) { this.#round = i; this.#got = false; this.#prog = 0; this.#until = Date.now() + Math.max(STALLED, this.tasks[i].limit + 15000); this.#check(); }
   send(ev) { this.#play.log = [...this.#play.log, ev]; this.#play.prog = null; this.#push(); }
   progress(i, k) { this.#play.prog = [i, k]; this.#push(); }
   hurry() {}
@@ -58,7 +62,7 @@ export class FriendOpponent {
       const ev = Array.isArray(p.log) && cleanEvent(p.log.find(e => e?.i === this.#round), this.#round, this.tasks[this.#round], this.mode);
       if (ev) { this.#got = true; this.#until = Infinity; this.emit(ev); }
       else if (p.prog?.[0] === this.#round) {
-        const k = this.mode === 'memory' && int(p.prog[1], 1, this.tasks[this.#round].seq.length);
+        const t = this.tasks[this.#round], k = this.mode !== 'quiz' && int(p.prog[1], 1, (t.seq ?? t.spots).length);
         if (k && k !== this.#prog) { this.#prog = k; this.emit({ i: this.#round, progress: k }); }
       }
     }

@@ -12,14 +12,17 @@ import { CLUBS, SIMILAR } from '../js/data/clubs.js';
 import { CREDITS } from '../js/data/credits.js';
 import { FOOTBALL, TOPICS } from '../js/data/football.js';
 import { STATS } from '../js/data/stats.js';
-import { clear } from '../js/games/tasks.js';
+import { clear, MISS_MS, SPOT_ROUNDS } from '../js/games/tasks.js';
+import { MAKES, CARS, SISTERS } from '../js/data/cars.js';
+import { CAR_CREDITS } from '../js/data/credits-cars.js';
+import { SCENES, SIZE } from '../js/data/spots.js';
 import * as P from '../js/core/progress.js';
 
-const ALL_QUIZ = GAMES.filter(g => g.mode === 'quiz'), QUIZ = ALL_QUIZ.filter(g => !['fussball', 'vergleich'].includes(g.id)), file = p => new URL('../' + p, import.meta.url);
+const ALL_QUIZ = GAMES.filter(g => g.mode === 'quiz'), QUIZ = ALL_QUIZ.filter(g => !['fussball', 'vergleich', 'autos'].includes(g.id)), file = p => new URL('../' + p, import.meta.url);
 const each = (fn, list = GAMES, n = 200) => { for (const g of list) for (const d of DIFFS) for (let s = 1; s <= n; s++) fn(g, d.id, s * 7919); };
 
 test('genau die gewünschten Minispiele sind da', () => {
-  assert.deepEqual(GAMES.map(g => g.id), ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'memory']); assert.equal(RANDOM.name, 'Zufall');
+  assert.deepEqual(GAMES.map(g => g.id), ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'autos', 'unterschied', 'memory']); assert.equal(RANDOM.name, 'Zufall');
   for (const old of ['blitz', 'colors', 'shapes', 'math']) assert.equal(choiceById(old), undefined);
 });
 test('Länderdaten: 195 Staaten, alles eindeutig, Flaggen vorhanden', () => {
@@ -44,6 +47,31 @@ test('Vereinsdaten: eindeutig, Logo vorhanden, alle Stufen gut gefüllt', () => 
   for (const c of CLUBS) { assert.ok(statSync(file(`clubs/${c.id}.webp`)).size > 500, c.id); assert.ok(c.name && c.country && c.region && [1, 2, 3, 4].includes(c.tier), c.id); }
   for (const t of [1, 2, 3, 4]) assert.ok(CLUBS.filter(c => c.tier === t).length >= 50, 'Stufe ' + t);
   for (const id of SIMILAR.flat()) assert.ok(CLUBS.some(c => c.id === id), id);
+});
+test('Autodaten: Marke, Stufe, Ansicht, Foto und Bildnachweis', () => {
+  assert.ok(CARS.length > 800); assert.equal(MAKES.length, 99); assert.equal(new Set(CARS.map(c => c.id)).size, CARS.length);
+  assert.deepEqual(readdirSync(file('cars')).sort(), CARS.map(c => c.id + '.webp').sort()); assert.deepEqual(Object.keys(CAR_CREDITS).sort(), CARS.map(c => c.id).sort());
+  for (const c of CARS) { assert.ok(MAKES.some(m => m.name === c.brand) && c.model && 'vhs'.includes(c.view) && [1, 2, 3, 4].includes(c.tier), c.id); assert.ok(CAR_CREDITS[c.id][0] && CAR_CREDITS[c.id][1].startsWith('https://'), c.id); }
+  for (const n of ['Mercedes-Benz', 'BMW', 'Audi', 'Volkswagen', 'Porsche', 'Ferrari', 'Lamborghini', 'Bugatti', 'McLaren', 'Toyota', 'Honda', 'Nissan', 'Ford', 'Chevrolet', 'Tesla', 'Hyundai', 'Kia', 'Volvo', 'Opel', 'Renault', 'Peugeot']) assert.ok(CARS.some(c => c.brand === n), n);
+  for (const n of SISTERS.flat()) assert.ok(MAKES.some(m => m.name === n), n);
+});
+test('Automarken: 10 verschiedene Marken, eindeutige Antworten, gemischte Ansichten, kaum Wiederholungen', () => each((g, d, s) => {
+  const st = P.newState(), all = [];
+  for (let k = 0; k < 4; k++) {
+    const tasks = createTasks('autos', d, s + k, st.recent.autos), cars = tasks.map(t => CARS.find(c => c.id === t.id)); assert.equal(tasks.length, QUESTIONS); assert.equal(new Set(cars.map(c => c.brand)).size, QUESTIONS);
+    assert.ok(new Set(cars.map(c => c.view)).size >= 2);
+    tasks.forEach((t, i) => { assert.equal(t.answer, cars[i].brand); assert.equal(new Set(t.options).size, 4); assert.equal(t.options.filter(o => o === t.answer).length, 1); for (const p of SISTERS.filter(p => p.includes(t.answer))) assert.ok(!t.options.some(o => o !== t.answer && p.includes(o)), t.options.join()); });
+    all.push(...tasks.map(t => t.id)); P.remember(st, 'autos', tasks.map(t => t.id));
+  }
+  assert.equal(new Set(all).size, 40);
+}, [{ id: 'autos' }], 250));
+test('Suchbilder: Bilder vorhanden, Trefferflächen im Bild, Unterschiede eines Duells überdecken sich nie', () => {
+  assert.equal(SCENES.length, 10);
+  for (const c of SCENES) { assert.ok(c.spots.length >= 17, c.id); assert.ok(existsSync(file(`suche/${c.id}.webp`))); for (const { n, box, hit, tier } of c.spots) { assert.ok(statSync(file(`suche/${c.id}-${n}.webp`)).size > 100); assert.ok([1, 2, 3].includes(tier)); for (const [x, y, w, h] of [box, hit]) assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= SIZE[0] && y + h <= SIZE[1], c.id + n); } }
+  for (const { id: d } of DIFFS) for (let s = 0; s < 3000; s++) {
+    const tasks = createTasks('unterschied', d, s * 13 + 1); assert.deepEqual(tasks.map(t => [t.spots.length, t.limit / 1000]), SPOT_ROUNDS[d]); assert.equal(new Set(tasks.map(t => t.id)).size, tasks.length);
+    for (const t of tasks) { const c = SCENES.find(x => x.id === t.id); for (const a of t.spots) for (const b of t.spots) if (a.n < b.n) { assert.ok(!c.clash.some(p => p.includes(a.n) && p.includes(b.n))); const [x, y, w, h] = a.hit, [u, v, p, q] = b.hit, over = Math.max(0, Math.min(x + w, u + p) - Math.max(x, u)) * Math.max(0, Math.min(y + h, v + q) - Math.max(y, v)); assert.ok(over < 0.5 * Math.min(w * h, p * q), `${t.id} ${a.n}/${b.n}`); } }
+  }
 });
 test('gleiches Setup ergibt gleiche Aufgaben', () => each((g, d, s) => {
   const avoid = COUNTRIES.slice(0, 40).map(c => c.id); assert.deepEqual(createTasks(g.id, d, s, avoid), createTasks(g.id, d, s, avoid)); }, GAMES, 40));
@@ -135,6 +163,11 @@ test('Computer: Angaben passen zur gewählten Antwort und zum Zeitlimit', () => 
 function human(g, tasks, seed) {
   const rng = createRng(seed + 99), n = b => b * Math.exp(rng.gauss() * 0.18);
   if (g.id === 'memory') return tasks.map((t, i) => { const L = t.seq.length, bad = rng.chance(0.045 * (L - 2) ** 1.5); return { i, taps: bad ? 2 : L, done: !bad, ms: L * n(480) }; });
+  if (g.id === 'unterschied') return tasks.map((t, i) => { // findet Großes schnell, Kleines spät, tippt manchmal daneben
+    const pace = Math.exp(rng.gauss() * 0.2), at = t.spots.map(s => 1100 + -Math.log(1 - rng.next() * 0.985) * [8500, 13500, 21500][s.tier - 1] * pace).sort((a, b) => a - b); let late = 0, misses = 0, n = 0, last = 0;
+    for (const x of at) { if (rng.chance(0.14)) { misses++; late += MISS_MS; } last = Math.max(x, last + 800); if (last + late >= t.limit) break; n++; }
+    return { i, found: n, misses, done: n === t.spots.length, ms: n === t.spots.length ? last + late : t.limit };
+  });
   return tasks.map((t, i) => { const know = [0.92, 0.68, 0.45][t.tier - 1], ok = rng.chance(t.options.length === 2 ? (1 + know) / 2 : know); return { i, ms: Math.min(t.limit, n(ok ? 2700 : 3600) * ({ fussball: 1.45, vergleich: 1.15 }[g.id] ?? 1)), ok }; });
 }
 test('Computer ist fair: mittlerer Gegner schlagbar, schwerer fordernd', () => {
@@ -209,6 +242,9 @@ test('Online: Angaben vom anderen Gerät werden geprüft', async () => {
   const task = { options: ['a', 'b', 'c', 'd'], answer: 'c', limit: 10000 };
   assert.deepEqual(cleanEvent({ i: 0, ms: -5, ok: true, pick: 1 }, 0, task, 'quiz'), { i: 0, ms: 0, pick: 1, ok: false });
   assert.equal(cleanEvent({ i: 0, ms: 5, pick: 7 }, 0, task, 'quiz'), null); assert.equal(cleanEvent({ i: 1, ms: 5, pick: 1 }, 0, task, 'quiz'), null);
+  const spots = { spots: [1, 2, 3], limit: 30000 };
+  assert.deepEqual(cleanEvent({ i: 0, ms: 9000, found: 3, misses: 1, done: false }, 0, spots, 'spot'), { i: 0, found: 3, misses: 1, done: true, ms: 9000 });
+  const odd = cleanEvent({ i: 0, ms: 1, found: 99, misses: -4, done: true }, 0, spots, 'spot'); assert.ok(odd === null || (odd.found <= 3 && odd.misses >= 0));
   assert.deepEqual(cleanEvent({ i: 0, ms: 99999, taps: 2, done: true }, 0, { seq: [1, 2, 3] }, 'memory'), { i: 0, taps: 2, done: false, ms: 6100 });
 });
 test('Online-Duell zählt für Freundes-Erfolge, nicht als Sieg gegen Omega', async () => {
@@ -216,9 +252,9 @@ test('Online-Duell zählt für Freundes-Erfolge, nicht als Sieg gegen Omega', as
   const s = P.applyMatch(P.newState(), { gameId: 'laender', difficulty: 'hard', outcome: 'win', me: side, opp: side, online: true }).state;
   assert.deepEqual([s.friendGames, s.friendWins, s.hardWins, s.wins, Object.keys(s.adapt).length], [1, 1, 0, 1, 0]);
 });
-test('Ausgeblendete Spiele: heute keine, Webseite zeigt alle sieben', async () => {
+test('Ausgeblendete Spiele: heute keine, Webseite zeigt alle neun', async () => {
   const { HIDDEN } = await import('../js/config.js'), { ALL_GAMES } = await import('../js/games/catalog.js');
-  assert.deepEqual(HIDDEN, []); assert.equal(ALL_GAMES.length, 7);
+  assert.deepEqual(HIDDEN, []); assert.equal(ALL_GAMES.length, 9);
 });
 test('Online-Angebot bleibt klein genug (höchstens 4 KB je Gerät)', async () => {
   const { cleanSetup } = await import('../js/online/lobby.js');
@@ -231,7 +267,7 @@ test('Prüfzahl: gleich bei gleichem Duell, anders bei anderem Startwert', async
 test('Englisch: jeder Text übersetzt, Werte vollständig, Antworten eindeutig', async () => {
   const { EN } = await import('../js/data/en.js'), { translate } = await import('../js/i18n.js'), { readFileSync } = await import('node:fs'), need = new Set();
   // Texte im Quelltext: tr('…') und tr`…${…}…`
-  for (const f of ['main.js', 'duel.js', 'games/views.js', 'games/catalog.js', 'core/progress.js', 'online/lobby.js']) {
+  for (const f of ['main.js', 'duel.js', 'games/views.js', 'games/spot.js', 'games/catalog.js', 'core/progress.js', 'online/lobby.js']) {
     const src = readFileSync(file('js/' + f), 'utf8');
     for (const m of src.matchAll(/\btr\('([^']+)'\)/g)) need.add(m[1]);
     for (let at = src.indexOf('tr`'); at >= 0; at = src.indexOf('tr`', at + 3)) {

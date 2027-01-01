@@ -60,7 +60,7 @@ function realtime(ws, page) {
     await p.waitForFunction(i => document.querySelector('#mid-text')?.textContent.startsWith(i + 1 + '/') && document.querySelectorAll('.answers:not(.solved) .answer').length >= 2, i, { timeout: 40000 });
     seen.push((await p.locator('.answer span').allInnerTexts()).join('|')); await p.waitForTimeout(ms); await p.locator(`.answer[data-ok="${+right(i)}"]`).first().tap(); } return seen; };
   const memory = (p, failAt) => p.evaluate(failAt => new Promise(done => { let seq = [], last = null, mode = '', round = 0; const tap = e => { for (const t of ['pointerdown', 'pointerup', 'click']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, button: 0 })); };
-    const t = setInterval(() => { const pads = document.querySelector('.pads'); if (!pads) { if (round) { clearInterval(t); done(); } return; }
+    const t = setInterval(() => { const pads = document.querySelector('#app .pads'); if (!pads) { if (round) { clearInterval(t); done(); } return; }
       if (pads.dataset.mode === 'watch') { if (!/Merke/.test(document.querySelector('#mem-text').textContent)) return; if (mode === 'play') seq = []; mode = 'watch'; const l = pads.querySelector('.lit')?.dataset.pad ?? null; if (l !== last && l !== null) seq.push(l); last = l; }
       else if (mode === 'watch') { mode = 'play'; const s = round++ === failAt ? [seq[0], (+seq[1] + 1) % 4 === +seq[1] ? 0 : (+seq[1] + 1) % 4] : seq; last = null; s.forEach((k, i) => setTimeout(() => tap(pads.querySelector(`[data-pad="${k}"]`)), 250 + i * 260)); } }, 15); }), failAt);
   const result = p => p.waitForSelector('.result', { timeout: 40000 }).then(() => p.waitForTimeout(1600)).then(() => p.evaluate(() => ({ head: document.querySelector('h1').textContent, pts: [...document.querySelectorAll('.duelist strong')].map(e => e.textContent.replace(/[.,]/g, '')), names: [...document.querySelectorAll('.duelist b')].map(e => e.textContent) })));
@@ -125,6 +125,15 @@ function realtime(ws, page) {
   } else if (PART === 'memory') {
     const A = await open('Mia'), B = await open('Tom'); await pair(A, B, 'memory');
     await Promise.all([memory(A, -1), memory(B, 1)]); const [a, c] = await Promise.all([result(A), result(B)]); mirrored(a, c); assert.equal(a.head, 'Gewonnen!'); assert.equal(c.head, 'Verloren'); console.log(a);
+  } else if (PART === 'neu') { // Suchbilder und Automarken: gleiche Aufgaben, gleiche Punkte auf beiden Geräten
+    const spots = async (p, skip, ms) => { const seen = []; for (let i = 0; i < 3; i++) {
+      await p.waitForFunction(i => document.querySelector('#mid-text')?.textContent.startsWith(i + 1 + '/') && document.querySelector('.panes')?.dataset.hits && document.querySelector('.spot:not([data-wait])'), i, { timeout: 60000 });
+      const hits = await p.evaluate(() => document.querySelector('.panes').dataset.hits); if (seen.includes(hits)) { i--; await p.waitForTimeout(200); continue; } seen.push(hits);
+      for (const [k, [x, y]] of JSON.parse(hits).entries()) { if (i === 1 && k < skip) continue; await p.waitForTimeout(ms); const r = await p.locator('.pane').nth(k % 2).boundingBox(); await p.touchscreen.tap(r.x + x * r.width, r.y + y * r.height); } } return seen; };
+    const A = await open('Mia'), B = await open('Tom'); await pair(A, B, 'unterschied'); const [x, y] = await Promise.all([spots(A, 0, 300), spots(B, 1, 500)]); assert.deepEqual(x, y, 'gleiche Unterschiede'); await shot(A, 'suchbild');
+    const [a, c] = await Promise.all([A, B].map(p => p.waitForSelector('.result', { timeout: 90000 }).then(() => result(p)))); mirrored(a, c); assert.equal(a.head, 'Gewonnen!'); assert.ok(+c.pts[0] > 1000); console.log(a);
+    for (const p of [A, B]) { await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); } for (const p of [A, B]) { await p.evaluate(() => { location.hash = 'online'; }); await p.waitForSelector('#name'); }
+    await pair(A, B, 'autos', 'extreme'); const [u, v] = await Promise.all([answers(A, i => i !== 3, 300), answers(B, i => i % 2 === 0, 600)]); assert.deepEqual(u, v); const [d, e] = await Promise.all([result(A), result(B)]); mirrored(d, e); console.log(d);
   } else if (PART === 'abbruch') {
     const A = await open('Mia'), B = await open('Tom');
     await pair(A, B, 'laender'); await Promise.all([answers(A, () => 1, 200, 1), answers(B, () => 1, 300, 1)]);

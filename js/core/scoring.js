@@ -12,6 +12,9 @@ export function memoryPoints(task, ev) {
   return ev.taps * 50 + (ev.done ? 250 : 0) + speed;
 }
 
+/** Suchbild: 100 je gefundenem Unterschied, alle gefunden gibt 150 dazu und bis zu 250 für die übrige Zeit */
+export const spotPoints = (task, ev) => (ev ? ev.found * 100 + (ev.done ? 150 + Math.max(0, Math.round(250 * (1 - ev.ms / task.limit))) : 0) : 0);
+
 function sideQuiz(tasks, log) {
   let points = 0, wrong = 0, streak = 0, bestStreak = 0;
   const times = [];
@@ -30,7 +33,16 @@ function sideMemory(tasks, log) {
   }
   return { points, correct, wrong, avgMs: avg(times), bestMs: minOf(times) };
 }
-const SIDES = { quiz: sideQuiz, memory: sideMemory };
+function sideSpot(tasks, log) {
+  let points = 0, correct = 0, wrong = 0, open = 0, rounds = 0;
+  const times = [];
+  for (const ev of log) {
+    points += spotPoints(tasks[ev.i], ev); correct += ev.found; wrong += ev.misses; open += tasks[ev.i].spots.length - ev.found; rounds += ev.done;
+    if (ev.found) times.push((ev.done ? ev.ms : tasks[ev.i].limit) / ev.found);
+  }
+  return { points, correct, wrong, open, rounds, avgMs: avg(times), bestMs: minOf(times) };
+}
+const SIDES = { quiz: sideQuiz, memory: sideMemory, spot: sideSpot };
 export const scoreMatch = (mode, tasks, logs) => ({ me: SIDES[mode](tasks, logs.me), opp: SIDES[mode](tasks, logs.opp) });
 
 /** Punkte entscheiden, bei Gleichstand die schnellere Durchschnittszeit. */

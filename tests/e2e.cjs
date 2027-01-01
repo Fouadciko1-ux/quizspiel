@@ -2,20 +2,32 @@
 // Einzelne Teile (parallel startbar): PART=iphone:laender,memory  oder  PART=sonder  oder  PART=menue
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], LOCALE = process.env.LOCALE || 'de-DE', URL = process.env.URL || 'http://localhost:8080/';
-const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'memory'], errors = [];
+const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'autos', 'unterschied', 'memory'], errors = [];
 const ok = (c, m) => { if (!c) { errors.push(m); console.log('FEHLER', m); } };
 
 // Bot in der Seite: tippt echte Zeigerereignisse
 const bot = (slip) => {
+  window.__n = 0; window.__hits = null;
   const tap = el => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
   let seq = [], lastLit = null, mode = '', key = '';
   const loop = () => {
     window.__bot = requestAnimationFrame(loop);
     if (document.querySelector('.cover')) return;
-    const pads = document.querySelector('.pads');
+    const pads = document.querySelector('#app .pads');
     if (pads) {
       if (pads.dataset.mode === 'watch') { if (!/Merke|Watch/.test(document.querySelector('#mem-text').textContent)) return; if (mode === 'play') seq = []; mode = 'watch'; const l = pads.querySelector('.lit')?.dataset.pad ?? null; if (l !== lastLit && l !== null) seq.push(l); lastLit = l; }
       else if (mode === 'watch') { mode = 'play'; const s = seq; lastLit = null; s.forEach((k, i) => setTimeout(() => tap(pads.querySelector(`[data-pad="${k}"]`)), 250 + i * 260)); }
+      return;
+    }
+    const spot = document.querySelector('.spot');
+    if (spot) {
+      const box = spot.querySelector('.panes'), hits = box.dataset.hits; if (spot.dataset.wait !== undefined || !hits || window.__hits === hits) return; window.__hits = hits; const round = window.__n = (window.__n || 0) + 1, [a, b] = spot.querySelectorAll('.pane');
+      const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (r.width < 90 || Math.abs(r.width / r.height - .6) > .01 || q.left < r.right || q.right > innerWidth || r.bottom > innerHeight || Math.abs(r.top - q.top) > 1) window.__bad = 'Suchbilder passen nicht: ' + [r.width, r.height, r.bottom];
+      const click = (x, y, el) => { const e = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, button: 0, pointerId: 7, pointerType: 'touch', clientX: e.left + x * e.width, clientY: e.top + y * e.height }; for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, o)); };
+      const list = JSON.parse(hits); let at = 900;
+      if (slip) { let free; for (let y = .05; y < 1 && !free; y += .1) for (let x = .1; x < 1; x += .2) if (list.every(h => Math.hypot(h[0] - x, (h[1] - y) * 1.67) > .36)) { free = [x, y]; break; } if (free) setTimeout(() => { click(...free, a); window.__miss = spot.querySelectorAll('.miss').length; }, 500); }
+      list.forEach(([x, y], k) => { if (slip && round === 2 && !k) return; setTimeout(() => click(x, y, k % 2 ? a : b), at += 700); });
+      if (slip && round === 2) setTimeout(() => { window.__marks = spot.querySelectorAll('.marks .hit').length; }, at + 300);
       return;
     }
     const list = document.querySelector('.answers:not([data-locked]):not(.solved)'), right = list?.querySelector('[data-ok="1"]');
@@ -39,8 +51,8 @@ async function page(b, dev, extra = {}) {
 }
 // Auf Englisch darf kein deutscher Text übrig sein
 const german = p => LOCALE === 'de-DE' ? null : p.evaluate(async () => { const { EN } = await import('/js/data/en.js'), hits = []; const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) { const s = w.currentNode.data.trim(), k = w.currentNode.parentElement; if (k.closest('script,.who,[data-lang]')) continue; if (/[„ß]|\b(der|die|das|und|ist|nicht|noch|von|mit|dein|Punkte)\b/.test(s) || (EN[s] && EN[s] !== s && !Object.values(EN).includes(s))) hits.push(s); } for (const e of document.querySelectorAll('[aria-label],[title],[alt],[placeholder]')) for (const a of ['aria-label', 'title', 'alt', 'placeholder']) { const s = e.getAttribute(a); if (s && EN[s] && EN[s] !== s) hits.push(s); } return hits.length ? hits.slice(0, 5).join(' / ') : null; });
-const noScroll = async (p, n) => { const g = await german(p); ok(!g, n + ': deutsch: ' + g); return ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.screen,.body,.duel,.stage')].every(e => e.scrollWidth <= e.clientWidth + 1)), n + ': zu breit'); };
-const tiles = async (p, n) => ok(await p.evaluate(() => [...document.querySelectorAll('.pick')].every(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight && b.lastElementChild.getBoundingClientRect().width <= b.clientWidth)), n + ': Kachel zu klein');
+const noScroll = async (p, n) => { await p.waitForTimeout(650); const g = await german(p); ok(!g, n + ': deutsch: ' + g); const wide = await p.evaluate(() => { const hit = [...document.querySelectorAll('#app :is(button,p,h1:not(.logo),.logo span,h2,b,small,td,th,input,output,.pane,.prompt,.row,.status,.pic img,.sheet)')].filter(e => !e.closest('.choose')).find(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1) || /^(BUTTON|B|P|TD)$/.test(e.tagName) && !e.matches('.pane,.answer,.btn.big,.pick,.bot,.who,.item,.game,.round,.lvl b,.menu b') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'; }); return document.documentElement.scrollWidth > innerWidth ? 'Seite' : hit ? hit.className + ' ' + hit.textContent.slice(0, 40) : ''; }); return ok(!wide, n + ': zu breit: ' + wide); };
+const tiles = async (p, n) => ok(await p.evaluate(() => [...document.querySelectorAll('.pick')].every(b => { const r = b.getBoundingClientRect(), e = b.lastElementChild, q = e.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.bottom <= r.bottom && e.scrollWidth <= e.clientWidth && r.height >= 70; })), n + ': Kachel zu klein');
 const shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
 
 async function match(p, game, diff, tag, slip) {
@@ -51,11 +63,12 @@ async function match(p, game, diff, tag, slip) {
   await p.evaluate(bot, slip); const t0 = Date.now() + 1000 + 1950 + 420;
   await p.waitForSelector('.cover', { state: 'detached' }); await p.waitForTimeout(700);
   await noScroll(p, tag + ' ' + game); await shot(p, `${tag}-${game}`);
-  if (game !== 'memory') for (const [n, c] of [['richtig', 'ok'], ['falsch', 'bad']]) { if (n === 'falsch' && !slip) break; await p.waitForSelector(`.ask[data-r=${c}]`, { timeout: 40000 }); await p.waitForTimeout(350); ok(await p.evaluate(() => { const q = document.querySelector('.q strong'), a = document.querySelector('.ask'); return !q || q.getBoundingClientRect().bottom <= a.getBoundingClientRect().top + 3; }), `${tag} ${game}: Frage und Auflösung überlappen`); await shot(p, `${tag}-${game}-${n}`); }
-  await p.waitForSelector('.result', { timeout: 70000 }); const secs = (Date.now() - t0) / 1000;
+  if (game === 'unterschied') { await p.waitForTimeout(1200); await shot(p, `${tag}-${game}-treffer`); await p.waitForSelector('.marks .open', { timeout: 120000 }); await p.waitForTimeout(400); await shot(p, `${tag}-${game}-offen`); ok(await p.evaluate(() => window.__miss === 1 && window.__marks > 0), 'Fehltipp und Treffer markiert'); }
+  if (!['memory', 'unterschied'].includes(game)) for (const [n, c] of [['richtig', 'ok'], ['falsch', 'bad']]) { if (n === 'falsch' && !slip) break; await p.waitForSelector(`.ask[data-r=${c}]`, { timeout: 40000 }); await p.waitForTimeout(350); ok(await p.evaluate(() => { const q = document.querySelector('.q strong'), a = document.querySelector('.ask'); return !q || q.getBoundingClientRect().bottom <= a.getBoundingClientRect().top + 3; }), `${tag} ${game}: Frage und Auflösung überlappen`); await shot(p, `${tag}-${game}-${n}`); }
+  await p.waitForSelector('.result', { timeout: 120000 }); const secs = (Date.now() - t0) / 1000;
   await p.evaluate(() => cancelAnimationFrame(window.__bot)); ok(!await p.evaluate(() => window.__bad), await p.evaluate(() => window.__bad)); await p.waitForTimeout(1900);
   const r = await p.evaluate(() => [...document.querySelectorAll('h1,.duelist strong,.record,.compare')].map(e => e.innerText.replace(/\s+/g, ' ')).join(' | '));
-  console.log(tag, game, diff, secs.toFixed(0) + 's', r); ok(secs >= 14 && secs <= 75, `${game} Dauer ${secs}`);
+  console.log(tag, game, diff, secs.toFixed(0) + 's', r); ok(secs >= 14 && secs <= (game === 'unterschied' ? 130 : 75), `${game} Dauer ${secs}`);
   await noScroll(p, tag + ' Ergebnis ' + game); await shot(p, `${tag}-${game}-ergebnis`);
 }
 (async () => {
@@ -120,7 +133,7 @@ async function match(p, game, diff, tag, slip) {
   await p.tap('[data-go=spielen]'); await p.tap('[data-act=start]'); await p.waitForTimeout(400); await p.tap('#btn-pause', { force: true }).catch(() => {}); await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); await p.waitForTimeout(4500); ok(await p.locator('.home').count() === 1, 'Duell sauber beendet');
   await p.tap('[data-go=spielen]'); await p.tap('[data-pick=zufall]'); await shot(p, 'klein-zufall'); let last = ''; for (let k = 0; k < 6; k++) { await p.tap('[data-act=start]'); const g = await p.innerText('.splash-rule b'); ok(g && g !== last, 'Zufall wechselt: ' + g); last = g; await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); await p.tap('[data-go=spielen]'); await p.waitForSelector('.setup'); ok(await p.locator('[data-pick=zufall][aria-pressed=true]').count() === 1, 'Zufall bleibt gewählt'); }
   await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home'); await p.tap('[data-act=daily]'); await p.waitForTimeout(350); await shot(p, 'klein-daily'); await p.tap('[data-act=close]');
-  await p.tap('[data-go=einstellungen]'); await p.tap('[data-act=credits]'); await p.waitForSelector('.credits li'); await shot(p, 'klein-nachweise'); await p.tap('[data-act=close]'); await p.tap('[data-act=reset]'); await p.tap('[data-act=reset2]'); await p.waitForTimeout(400); ok(await p.locator('.status dd').nth(1).innerText() === '0', 'Zurücksetzen');
+  await p.tap('[data-go=einstellungen]'); await p.tap('[data-act=credits]'); await p.click('summary >> nth=1'); await p.waitForSelector('.credits li:visible'); await shot(p, 'klein-nachweise'); await p.tap('[data-act=close]'); await p.tap('[data-act=reset]'); await p.tap('[data-act=reset2]'); await p.waitForTimeout(400); ok(await p.locator('.status dd').nth(1).innerText() === '0', 'Zurücksetzen');
   }
   await b.close(); console.log(errors.length ? errors : 'ALLES OK'); process.exit(errors.length ? 1 : 0);
 })();
