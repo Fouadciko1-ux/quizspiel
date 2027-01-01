@@ -1,12 +1,33 @@
 // Grafiken: 3D-Bilder (Ordner art/, erzeugt mit art-src/) und einfache Bedienzeichen als SVG.
+import { EYES } from '../data/eyes.js';
 const img = (cls, path) => `<img class="${cls}" src="art/${path}.webp" alt="" width="400" height="400" draggable="false">`;
-const FIGURES = ['funke', 'mieze', 'bruno', 'quak', 'buh', 'hoppel', 'beep', 'glubsch', 'fuchsi', 'tropfi', 'haiko', 'panda', 'spross', 'lava', 'ninja', 'drago', 'astro', 'koenig', 'easy', 'medium', 'hard', 'extreme'];
-// Stimmung: normal, happy, sad
-export const avatar = (id, mood = 'normal') => img('avatar', `figuren/${FIGURES.includes(id) ? id : 'funke'}-${mood}`);
+const FIGURES = ['funke', 'mieze', 'bruno', 'quak', 'buh', 'hoppel', 'beep', 'glubsch', 'fuchsi', 'tropfi', 'haiko', 'panda', 'spross', 'lava', 'ninja', 'drago', 'astro', 'koenig', 'medium', 'hard', 'extreme'];
+const known = id => (FIGURES.includes(id) ? id : 'funke'), part = (id, name) => `art/figuren/${id}-${name}.webp`;
+const layer = (src, cls = '') => `<img src="${src}" class="${cls}" alt="" decoding="sync" draggable="false">`;
+/** Bewegte Figur aus Körper, Kopf und Augen. Stimmung: normal, happy, sad */
+export function avatar(id, mood = 'normal') {
+  const f = known(id), n = FIGURES.indexOf(f); // jede Figur blinzelt in ihrem eigenen Takt
+  return `<x-fig class="avatar fig" data-id="${f}" data-mood="${mood}" style="--eye:${EYES[f][mood]}%;--blink:${3.7 + n * 0.37 % 2.3}s;--lag:${-(n * 1.3 % 5)}s">${layer(part(f, 'koerper'))}<x-head>${layer(part(f, 'kopf-' + mood))}${layer(part(f, 'augen-' + mood), 'eyes')}</x-head></x-fig>`;
+}
+/** Kleines Standbild für Listen */
+export const portrait = id => img('avatar', `figuren/${known(id)}`);
+/** Kurze Bewegung: jump (Freude), hit (Treffer kassiert), greet (Gruß) */
+export function act(fig, name) {
+  if (!fig) return;
+  fig.classList.remove('act-jump', 'act-hit', 'act-greet'); void fig.offsetWidth; fig.classList.add('act-' + name);
+}
+/** Gesicht wechseln. Erst wenn die neuen Bilder bereit sind, damit nichts flackert */
+export async function setMood(fig, mood) {
+  if (!fig || fig.dataset.want === mood || (!fig.dataset.want && fig.dataset.mood === mood)) return;
+  fig.dataset.want = mood; const { id } = fig.dataset, src = ['kopf-', 'augen-'].map(k => part(id, k + mood));
+  await Promise.all(src.map(s => { const i = new Image(); i.src = s; return i.decode().catch(() => {}); }));
+  if (fig.dataset.want !== mood) return;
+  fig.querySelectorAll('x-head img').forEach((i, k) => { i.src = src[k]; }); fig.dataset.mood = mood; fig.style.setProperty('--eye', EYES[id][mood] + '%');
+}
 export const gameArt = id => img('art', `spiele/${id}`);
 export const symbol = name => img('art', `symbole/${name}`);
 // Vor dem Duell laden, damit am Ende nichts nachspringt
-export const preloadFigures = (...ids) => ids.forEach(id => ['normal', 'happy', 'sad'].forEach(m => { new Image().src = `art/figuren/${id}-${m}.webp`; }));
+export const preloadFigures = (...ids) => ids.forEach(id => ['koerper', ...['normal', 'happy', 'sad'].flatMap(m => ['kopf-' + m, 'augen-' + m])].forEach(k => { new Image().src = part(known(id), k); }));
 
 const I = {
   play: '<path d="M7 4.500v15l13-7.500z" fill="currentColor"/>', bolt: '<path d="M13.500 2L4 13.500h6L9 22l10-12h-6.500z" fill="currentColor"/>',

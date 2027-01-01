@@ -1,4 +1,4 @@
-# Figuren: Köpfe mit dunklem Glasvisier und leuchtenden Augen. python cast.py zielordner [namen...]
+# Die 18 Spielfiguren. Wird von figures.py benutzt.
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0] if '/' in __file__ else '.')
 from studio import *
 R = math.radians
@@ -11,13 +11,12 @@ CAST = {
  'tropfi': ('round', '#2f8fff', '#bfe3ff', '#6fdcff', 'drop'), 'haiko': ('tall', '#6f8fb3', '#eef4fb', '#3fd2ff', 'shark'), 'panda': ('round', '#f6f7fb', '#1d1f2e', '#ffffff', 'bear'),
  'spross': ('round', '#a66df2', '#35b85a', '#a8ff5a', 'leaf'), 'lava': ('round', '#d81f2c', '#ffa21f', '#ffb01a', 'flame'), 'ninja': ('round', '#23263a', '#e5232e', '#ffffff', 'ninja'),
  'drago': ('tall', '#0f9a77', '#ffc53d', '#ffd21f', 'dragon'), 'astro': ('round', '#f4f6fb', '#ff4358', '#4fc3ff', 'astro'), 'koenig': ('round', '#6a2bd0', '#ffc53d', '#ffc933', 'crown'),
- 'easy': ('box', '#d5dbe8', '#ff4358', '#3dffa0', 'slots'), 'medium': ('box', '#ff9d12', '#26304f', '#2fe9ff', 'volta'), 'hard': ('box', '#3b4468', '#ff2f45', '#ff2238', 'omega'), 'extreme': ('box', '#4a1a99', '#ff7a12', '#ff9a14', 'inferno'),
 }
 SHAPE = {'round': lambda p: smin(ell(p, (0, 0, 0), (1.28, 1.12, 1.16)), rbox(p, (0, 0, -.15), (1.08, .9, .8), .5), .25), 'wide': lambda p: smin(ell(p, (0, 0, -.05), (1.42, 1.1, 1.02)), rbox(p, (0, 0, -.25), (1.2, .9, .66), .5), .25),
  'tall': lambda p: smin(ell(p, (0, 0, .12), (1.16, 1.1, 1.3)), rbox(p, (0, 0, -.3), (1.02, .9, .8), .5), .3), 'box': lambda p: smin(rbox(p, (0, 0, 0), (1.22, 1.02, 1.0), .42), ell(p, (0, 0, .1), (1.26, 1.06, 1.1)), .15)}
 
 def build(id):
-    shape, a, b, e, kind = CAST[id]; S = SHAPE[shape]; robot = shape == 'box'; body = mat(a, .24 if not robot else .22, .55 if id in ('hard', 'extreme') else .25 if robot else 0, 1); sec = mat(b, .26, 0, .9); g = gold(); ob = []; vz = -.02 if shape != 'wide' else -.1
+    shape, a, b, e, kind = CAST[id]; S = SHAPE[shape]; robot = shape == 'box'; body = brushed(mat(a, .22, .45 if min(int(a[i:i+2], 16) for i in (1, 3)) > 150 else .68, 1), 12, .1); sec = paint(b, .22); g = gold(); ob = []; vz = -.02 if shape != 'wide' else -.1
     W, H = (.98, .5) if robot else (.92, .5) if shape != 'wide' else (1.0, .44)
     if kind == 'astro': W, H = .98, .72
     vis = lambda p, w, h, r: smax(rbox((p[0], 0 * p[1], p[2]), (0, 0, vz), (w, 1, h), r), p[1] + .1, .01)   # Ausschnitt nach vorn
@@ -25,7 +24,7 @@ def build(id):
     shell = lambda p: smax(S(p), -vis(p, W, H, .4), .05)
     ob.append(sdf(body, shell, lo, hi, 210)); ob.append(sdf(dark(), lambda p: smax(S(p) + .075, vis(p, W + .05, H + .05, .42), .03), lo, hi, 190))
     rim = lambda p: smax(np.abs(S(p) + .01) - .05, np.abs(vis(p, W + .015, H + .015, .41)) - .035, .03); rim2 = lambda p: np.where(p[1] < -.15, rim(p), 1)
-    ob.append(sdf(chrome() if robot and id != 'extreme' else g if id in ('extreme', 'koenig', 'drago') else sec if kind in ('cat', 'fox', 'shark', 'bunny', 'bear', 'astro', 'drop', 'ghost') else body, rim2, lo, hi, 230, 1))
+    ob.append(sdf(g, rim2, lo, hi, 230, 1))
     def pair(f): return [x for s in (1, -1) for x in (lambda r: r if isinstance(r, list) else [r])(f(s))]
     def ear(pts, m, inner, y=.1, d=.3):  # Ohr als gerundete Platte, für s = ±1
         def f(s):
@@ -56,7 +55,7 @@ def build(id):
             l = sdf(sec, lambda p: smax(ell(p, (.34, 0, 0), (.95, .9, .46)), ell(p, (0, 0, .5), (3, 3, .44)) * -1 - 9, .01) if False else smax(smax(ell((p[0], 0 * p[1], p[2]), (0, 0, .7), (.42, 1, .72)), np.abs(p[1] - .12 * p[0] ** 2) - .07, .05), .0 - np.sqrt(p[0] ** 2 + (p[1] + .1) ** 2) + .05, .03), (-.6, -.3, -.1), (.6, .4, 1.5), 130); l.location = (0, 0, 1.12); l.rotation_euler = (R(-12), t, 0); ob.append(l)
         ob.append(ball(sec, .16, (0, 0, 1.14)))
     if kind in ('flame', 'inferno'):
-        fm = mat('#ff7a12', .16, 0, 1, emit=.45) if kind == 'flame' else mat('#ff6a0a', .14, 0, 1, emit=.9); fy = mat('#ffd23d', .16, 0, 1, emit=.9); base = 1.0
+        fm = mat('#ff5a00', .16, .3, 1, emit=.35) if kind == 'flame' else mat('#ff6a0a', .14, 0, 1, emit=.9); fy = mat('#ffb400', .16, .3, 1, emit=.5); base = 1.0
         for x, h, t in ((-.72, .75, -.22), (-.38, 1.0, -.1), (0, 1.3, .06), (.4, 1.02, .16), (.74, .72, .28)):
             for m, k, y in ((fm, 1, .05), (fy, .58, -.16)):
                 o = sdf(m, lambda p: smin(ell(p, (0, 0, .2), (.26, .22, .32)), cap(p, (0, 0, .3), (.14 * h, 0, h), .2, .015), .12), (-.4, -.4, -.2), (.5, .4, 1.5), 90); o.scale = (k, k, k); o.location = (x, y, base - abs(x) * .22); o.rotation_euler = (0, t, 0); ob.append(o)
@@ -73,35 +72,8 @@ def build(id):
         f = [(k * n + i, k * n + (i + 1) % n, ((k + 1) % 4) * n + (i + 1) % n, ((k + 1) % 4) * n + i) for k in range(4) for i in range(n)]; c = mesh(v, f, g); bevel(c, .02, 3); jew = [c, torus(g, .84, .07, (0, 0, .03))]
         for i in range(7): q = 2 * np.pi * i / 7; jew += [ball(mat(['#ff2f55', '#25c8ff'][i % 2], .06, 0, 1), .09, (.9 * math.sin(q + np.pi), .9 * math.cos(q + np.pi), .26), (1, 1, 1.25)), ball(g, .085, (.91 * math.sin(q), .91 * math.cos(q), .8))]
         ob.append(group(jew, (0, 0, .98), (R(-5), R(6), 0)))
-    if robot and kind != 'antenna':
-        m = {'volta': sec, 'omega': sec, 'inferno': g, 'slots': sec}[kind]; ob += pair(lambda s: [cyl(chrome() if kind != 'inferno' else dark(), .42, .16, (s * 1.25, .12, -.02), (0, R(90), 0), .05), cyl(m, .31, .28, (s * 1.27, .12, -.02), (0, R(90), 0), .07)])
-        ob.append(sdf(mat('#1a1e33', .3, .6, .4), lambda p: smax(S(p) - .03, smax(smax(p[2] + .7, p[1] + .1, .03), np.abs(p[0]) - .55, .06), .03), lo, hi, 190))
-        ob += [box(mat(e, .2, emit=.7), (.1, .05, .15), (x, -1.0, -.8), r=.02) for x in (-.3, -.1, .1, .3)]
-    if kind == 'volta':
-        bolt = [(.12, .62), (-.34, -.08), (-.04, -.08), (-.14, -.62), (.34, .1), (.04, .1)]; ob.append(plate(mat('#5ff2ff', .15, emit=1.3), round_poly([(x * .55, y * .55) for x, y in bolt], .02), .06, .025, (R(62), 0, 0), (0, -.93, .78)))
-        ob += pair(lambda s: [plate(sec, round_poly([(s * .0, 0), (s * .3, 0), (s * .62, .95), (s * .42, .95)][::s], .08), .2, .07, loc=(s * .7, .15, .75)), ball(mat('#5ff2ff', .15, emit=1.3), .1, (s * 1.24, .15, 1.72))])
-    if kind == 'omega':
-        ob += pair(lambda s: tube(sec, [(s * .75, .1, .85, 1.5), (s * 1.28, .15, 1.15, 1.15), (s * 1.3, .05, 1.85, .05)], .17)); ob.append(plate(sec, round_poly([(-.16, -.2), (.16, -.2), (.1, .55), (0, .7), (-.1, .55)], .05), .12, .07, (R(58), 0, 0), (0, -.72, .95)))
-        ob += pair(lambda s: plate(mat('#aab4d6', .2, .9, .4), round_poly([(s * .12, 0), (s * .98, .22), (s * 1.0, .4), (s * .1, .17)][::s], .04), .1, .05, loc=(0, -1.02, .5)))
-    if kind == 'inferno': ob += pair(lambda s: plate(g, round_poly([(s * .08, 0), (s * .98, .26), (s * 1.06, .5), (s * .06, .18)][::s], .04), .1, .05, loc=(0, -1.02, .48)))
-    return ob, mat(e, .3, emit=1.5), vz, kind
-def eyes(m, mood, vz, kind, robot):
-    y = -1.13 if not robot else -1.08; o = []; ang = kind in ('omega', 'inferno', 'shark', 'ninja', 'flame', 'dragon')
-    for s in (1, -1):
-        c = (s * .42, y, vz + .02)
-        if mood == 'happy': o.append(tube(m, [(c[0] - .2, y + .03, c[2] - .1), (c[0], y, c[2] + .13), (c[0] + .2, y + .03, c[2] - .1)], .062))
-        elif mood == 'sad': o.append(tube(m, [(c[0] - s * .2, y, c[2] + .1), (c[0], y, c[2] + .02), (c[0] + s * .2, y + .03, c[2] - .12)], .062))
-        elif ang: o.append(plate(m, round_poly([(c[0] - s * .26, c[2] - .03), (c[0] + s * .24, c[2] + .2), (c[0] + s * .2, c[2] - .13), (c[0] - s * .16, c[2] - .16)][::s], .05), .03, .02, loc=(0, y, 0)))
-        else: o.append(plate(m, round_poly([(c[0] + a, c[2] + b) for a, b in ((-.115, -.19), (.115, -.19), (.115, .19), (-.115, .19))], .11), .03, .02, loc=(0, y, 0)))
-    return o
-SIZE = int(os.environ.get('SIZE', 360)); SPP = int(os.environ.get('SPP', 64)); MOODS = os.environ.get('MOODS', 'normal,happy,sad').split(',')
-if __name__ == '__main__':
-    out = sys.argv[1]
-    for n in sys.argv[2:] or CAST:
-        turn = {'medium': 16, 'hard': 16, 'extreme': 16, 'easy': 16}.get(n, -16); reset(SIZE, SPP, cam=(0, -9, 1.0), look=(0, 0, .22), lens=68); ob, m, vz, kind = build(n); root = group(ob, (0, 0, 0), (0, 0, R(turn)), .92)
-        for mood in MOODS:
-            e = eyes(m, mood, vz, kind, CAST[n][0] == 'box')
-            for o in e: o.parent = root
-            root.rotation_euler = (R(9 if mood == 'sad' else -4 if mood == 'happy' else 0), R((5 if mood == 'happy' else 0) * (1 if turn < 0 else -1)), R(turn)); render(f'{out}/{n}-{mood}.png')
-            for o in e: bpy.data.objects.remove(o)
-        print('fertig', n, flush=True)
+    return ob, vz, kind, e, b, a, body, sec
+def character(id):
+    from figures import bust
+    head, vz, kind, e, b, a, body, sec = build(id); wild = kind in ('shark', 'ninja', 'flame', 'dragon'); light = lambda k: '#' + ''.join(f'{int(int(e[i:i+2], 16) + (255 - int(e[i:i+2], 16)) * k):02x}' for i in (1, 3, 5))
+    return head, bust(body, gold(), gun(), neon(e, 2), 'spitz' if kind in ('dragon', 'flame') else 'rund'), dict(col=e, core=light(.55), style='wild' if wild else 'freund', y=-1.1 if CAST[id][0] != 'box' else -1.06, z=vz + .09, gap=.4), (-1.08 if CAST[id][0] != 'box' else -1.05, vz - .29)

@@ -10,7 +10,7 @@ import { cleanCode } from './online/net.js';
 import { ONLINE } from './config.js';
 import { FriendOpponent } from './online/friend.js';
 import { fmtMs, recap } from './games/views.js';
-import { avatar, gameArt, icon, symbol } from './ui/art.js';
+import { act, preloadFigures, avatar, gameArt, icon, symbol, portrait } from './ui/art.js';
 import { confetti, countUp } from './ui/fx.js';
 import { play, music, setAudio } from './core/audio.js';
 
@@ -27,7 +27,7 @@ function card(design = S.design, pattern = S.pattern) {
 const xpBar = l => `<span class="bar"><i style="width:${100 * l.into / l.need}%"></i></span>`;
 const top = title => `<header class="top"><button class="round" data-go="" aria-label="${tr('Zurück zum Hauptmenü')}">${icon('back')}</button><h1>${title}</h1></header>`;
 function rewardArt(r) {
-  if (r.kind === 'avatar') return avatar(r.id);
+  if (r.kind === 'avatar') return portrait(r.id);
   if (r.kind === 'design') { const c = card(r.id, 'glatt'); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
   if (r.kind === 'pattern') { const c = card(S.design, r.id); return `<span class="swatch ${c.cls}" style="${c.style}"></span>`; }
   return `<span class="prize">${symbol(r.kind === 'star' ? 'medal' : 'trophy')}</span>`;
@@ -121,7 +121,7 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', tr('Vibration'), tr('Kurzes Brummen bei Treffern und Fehlern')) : ''}
       ${sw('adaptive', tr('Gegner passt sich an'), tr('Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer'))}
       <claude-share hidden class="row share"><b>${tr('Spiel teilen')}</b></claude-share>
-      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.3. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
+      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.4. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
   },
 };
 const TABS = {
@@ -173,6 +173,7 @@ function showResult(r) {
 
 /* ================= Navigation & Eingaben ================= */
 /** Einladungslink …#duell-K7PQ4: direkt beitreten */
+setTimeout(() => preloadFigures(...DIFFS.map(d => d.id)), 600); // Gegner stehen in der Auswahl sofort bereit
 function invited() {
   const code = cleanCode(/^#duell-(\w+)$/.exec(location.hash)?.[1]); if (!code) return false;
   history.replaceState(null, '', '#online'); render(); lobby.seek(code); return true;
@@ -282,8 +283,8 @@ document.addEventListener('click', e => {
   if (d.go !== undefined) { play(d.go ? 'tap' : 'back'); if (d.go === 'spielen') pick = null; go(d.go); }
   else if (d.act) { play('tap'); ACTS[d.act](); }
   else if (d.join) { play('tap'); const o = lobby.offers().find(x => x.id === d.join); if (o) lobby.join(o); }
-  else if (d.pick) { play('tap'); pick.game = d.pick; render(true); }
-  else if (d.diff) { play('tap'); pick.diff = d.diff; render(true); }
+  else if (d.pick) { play('tap'); pick.game = d.pick; render(true); act(app.querySelector('.bot[aria-pressed=true] .fig'), 'greet'); }
+  else if (d.diff) { play('tap'); pick.diff = d.diff; render(true); act(app.querySelector('.bot[aria-pressed=true] .fig'), 'jump'); }
   else if (d.play) { play('tap'); go('spielen'); pick = { ...S.last, game: d.play }; if (screen === 'spielen') render(); }
   else if (d.lang) { play('tap'); if (d.lang !== lang) setLang(d.lang); }
   else if (d.tab) { play('tap'); tab = d.tab; render(true); }

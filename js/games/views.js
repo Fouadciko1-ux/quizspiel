@@ -3,7 +3,7 @@
 import { tr, locale } from '../i18n.js';
 import { play, buzz } from '../core/audio.js';
 import { onTap, floatText } from '../ui/fx.js';
-import { avatar, icon } from '../ui/art.js';
+import { icon, portrait } from '../ui/art.js';
 import { quizPoints } from '../core/scoring.js';
 import { STATS_YEAR } from '../data/stats.js';
 
@@ -26,7 +26,7 @@ export async function memory(ctx) {
 
   for (let i = 0; i < tasks.length; i++) {
     const { seq, step } = tasks[i];
-    ctx.setRound(i, tasks.length); fill('me', seq.length, 0); fill('opp', seq.length, 0);
+    ctx.setRound(i, tasks.length); ctx.react(); fill('me', seq.length, 0); fill('opp', seq.length, 0);
     await opponent.sync?.(i);
     text.textContent = tr('Merke dir die Folge'); board.dataset.mode = 'watch';
     await clock.wait(550);
@@ -56,7 +56,7 @@ export async function memory(ctx) {
     opponent.begin(i);
     const timeout = clock.after(2500 + 1200 * seq.length, () => { finish(false); text.textContent = tr('Zeit abgelaufen'); });
     await over;
-    clock.cancel(timeout); press = () => {}; ctx.onOpp = null;
+    clock.cancel(timeout); press = () => {}; ctx.onOpp = null; ctx.react(me.done, opp.done);
     await clock.wait(1000);
   }
 }
@@ -121,7 +121,7 @@ export async function quiz(ctx) {
 
   for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i], good = task.options.indexOf(task.answer);
-    ctx.setRound(i, tasks.length); ctx.pip(i, 'now');
+    ctx.setRound(i, tasks.length); ctx.react(); ctx.pip(i, 'now');
     pic.replaceChildren(); fuse.replaceChildren(); list.replaceChildren(); state.textContent = ''; say(tr('Bild wird geladen …'));
     const img = await images[i];
     await opponent.sync?.(i);
@@ -162,11 +162,11 @@ export async function quiz(ctx) {
     clock.cancel(timeout); choose = () => {}; ctx.onOpp = null; delete list.dataset.locked;
 
     // Auflösung: erst jetzt wird sichtbar, was der Gegner gewählt hat
-    fuse.replaceChildren(); list.classList.add('solved'); ctx.refresh(); ctx.pip(i, me.ok ? 'ok' : 'bad');
+    fuse.replaceChildren(); list.classList.add('solved'); ctx.refresh(); ctx.react(me.ok, opp.ok); ctx.pip(i, me.ok ? 'ok' : 'bad');
     buttons[good].classList.add('right'); buttons[good].children[2].innerHTML = icon('check');
     if (!me.ok && me.pick !== null) { buttons[me.pick].classList.add('wrong'); buttons[me.pick].children[2].innerHTML = icon('cross'); }
     if (task.values) buttons.forEach((b, k) => { b.querySelector('.fact').textContent = factOf(task, k); });
-    if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${avatar(oppId)}</em>`);
+    if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${portrait(oppId)}</em>`);
     state.textContent = opp.ok ? tr`${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? tr`${oppName}: Zeit abgelaufen` : tr`${oppName}: falsch`;
     say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
     ask.dataset.r = me.ok ? 'ok' : 'bad';

@@ -8,25 +8,22 @@ def lin(h):
     h = h.lstrip('#'); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c) + (1,)
 
-def reset(size=512, samples=96, cam=(0, -9, 2.2), look=(0, 0, 0), lens=70, key=1.0):
+def reset(size=512, samples=96, cam=(0, -9, 1.0), look=(0, 0, 0), lens=70, glow=1.0):
+    """Dunkles Studio: warmes Hauptlicht, blaue Kantenlichter, Lichtstreifen für die Spiegelungen im Metall."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene; r = s.render; r.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = samples
-    s.cycles.use_denoising = True; s.cycles.max_bounces = 8; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
+    s.cycles.use_denoising = True; s.cycles.max_bounces = 8; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; s.cycles.sample_clamp_indirect = 6
     r.resolution_x = r.resolution_y = size; r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'
-    r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('THREADS', 4))
-    s.view_settings.view_transform = 'Khronos PBR Neutral'
-    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; n, l = w.node_tree.nodes, w.node_tree.links
-    bg = n['Background']; g = n.new('ShaderNodeTexGradient'); tc = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); rp = n.new('ShaderNodeValToRGB')
-    mp.inputs['Rotation'].default_value = (0, math.radians(90), 0); mp.inputs['Location'].default_value = (.5, 0, 0); mp.inputs['Scale'].default_value = (.5, .5, .5)
-    l.new(tc.outputs['Generated'], mp.inputs[0]); l.new(mp.outputs[0], g.inputs[0]); l.new(g.outputs[0], rp.inputs[0]); l.new(rp.outputs[0], bg.inputs[0])
-    rp.color_ramp.elements[0].color = (.34, .36, .46, 1); rp.color_ramp.elements[1].color = (.75, .82, 1, 1); bg.inputs[1].default_value = .62
-    def area(loc, size, power, col=(1, 1, 1), sy=None):
-        d = bpy.data.lights.new('l', 'AREA'); d.energy = power * key; d.size = size; d.color = col
-        if sy: d.shape = 'RECTANGLE'; d.size_y = sy
-        o = bpy.data.objects.new('l', d); o.location = loc; o.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o)
-    area((-4.5, -5, 6), 3.2, 620, (1, .97, .92)); area((5.5, -4, 1.5), 1.2, 170, (.8, .88, 1), 5)
-    area((3.5, 5, 4.5), 2.5, 620, (.72, .82, 1)); area((-5, 4, 1), 1.5, 300, (1, .78, .9), 4)
-    area((-1.5, -9, 2.5), 7, 210, (1, .98, .95), 5)
+    r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('THREADS', 4)); s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Punchy'; s.view_settings.exposure = .35
+    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.05, .085, .2, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .9
+    def area(loc, sx, sy, power, col, to=(0, 0, 0)):
+        d = bpy.data.lights.new('l', 'AREA'); d.energy = power * glow; d.shape = 'RECTANGLE'; d.size = sx; d.size_y = sy; d.color = col
+        o = bpy.data.objects.new('l', d); o.location = loc; o.rotation_euler = (Vector(to) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o)
+    warm, cool, white = (1, .8, .55), (.25, .5, 1), (1, .97, .93)
+    area((-4.5, -6, 5), 2.6, 2.6, 620, warm); area((1.5, -8.5, 3.2), 5, 1.3, 300, white)      # Hauptlicht, Streifen vorn
+    area((5.5, -3, 1.5), .7, 6, 330, cool); area((-5.5, 1, .5), .7, 6, 480, cool)               # blaue Streifen seitlich
+    area((4, 5, 3.5), 2.5, 3, 950, cool); area((-3.5, 5, 4.5), 2.5, 2, 620, warm)                # Gegenlicht
+    area((0, 0, 7), 3.5, 3.5, 330, white); area((0, -5, -5), 5, 2, 120, cool)                   # oben, unten
     c = bpy.data.cameras.new('c'); c.lens = lens; o = bpy.data.objects.new('c', c); o.location = cam
     o.rotation_euler = (Vector(look) - Vector(cam)).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o
     return s
@@ -43,9 +40,23 @@ def mat(col, rough=.28, metal=0, coat=.6, emit=0, glass=0, sss=0, ior=1.45):
     if sss: i['Subsurface Weight'].default_value = sss; i['Subsurface Radius'].default_value = (1, .4, .3); i['Subsurface Scale'].default_value = .12
     if emit: i['Emission Color'].default_value = c; i['Emission Strength'].default_value = emit
     return m
-gold = lambda: mat('#ffcb42', .24, .82, .5, emit=.1)
-chrome = lambda: mat('#dfe5f2', .16, 1, 0)
-dark = lambda: mat('#0d0f1f', .1, 0, 1)
+def brushed(m, scale=14, amount=.18, bump=0):  # leichte Unregelmäßigkeit in der Rauheit, damit Metall echt wirkt
+    n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = scale; t.inputs['Detail'].default_value = 6
+    r = n.new('ShaderNodeMapRange'); v = b.inputs['Roughness'].default_value; r.inputs[3].default_value = max(.04, v - amount / 2); r.inputs[4].default_value = v + amount / 2; l.new(t.outputs[0], r.inputs[0]); l.new(r.outputs[0], b.inputs['Roughness'])
+    if bump: k = n.new('ShaderNodeBump'); k.inputs['Strength'].default_value = bump; k.inputs['Distance'].default_value = .02; l.new(t.outputs[0], k.inputs['Height']); l.new(k.outputs[0], b.inputs['Normal'])
+    return m
+gold = lambda: brushed(mat('#ffb534', .2, 1, 0), 9, .16)
+darkgold = lambda: brushed(mat('#c9781c', .28, 1, 0), 9, .16)
+chrome = lambda: brushed(mat('#dbe4f5', .16, 1, 0), 10, .14)
+steel = lambda: brushed(mat('#5f6b86', .3, 1, 0), 10, .18)
+gun = lambda: brushed(mat('#262b3a', .3, 1, .3), 10, .16)
+black = lambda: brushed(mat('#0c0d14', .24, .7, 1), 10, .12)
+paint = lambda c, r=.26: brushed(mat(c, r, .72, 1), 12, .12)      # Autolack
+dark = lambda: mat('#04060f', .06, 0, 1)
+def neon(c, e=6):  # kräftige Leuchtfarbe; zu hohe Stärke würde sie weiß auswaschen
+    m = mat('#000000', .5, 0, 0, emit=1); i = m.node_tree.nodes['Principled BSDF'].inputs; i['Emission Color'].default_value = lin(c); i['Emission Strength'].default_value = .7 + .3 * e ** .9; i['Specular IOR Level'].default_value = 0; return m
+def picture(path, rough=.5):
+    m = mat('#ffffff', rough, 0, .25); n, l = m.node_tree.nodes, m.node_tree.links; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(path); l.new(t.outputs[0], n['Principled BSDF'].inputs['Base Color']); return m
 
 # ---------- Formen ----------
 def link(me, m, smooth=True, name='o'):

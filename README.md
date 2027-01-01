@@ -6,7 +6,7 @@ Arcade-Handyspiel (Web-App, ohne Build-Schritt). Start: `npm start`, dann http:/
 - `js/games/` Minispiele: `catalog.js` (Texte), `tasks.js` (Aufgaben aus Startwert), `views.js` (Anzeige und Eingabe; `quiz` für alle Quizspiele, `memory` für Gedächtnis)
 - `js/data/` Inhalte: `countries.js` (195 Staaten), `animals.js` (Tiere), `clubs.js` (457 Fußballvereine), `football.js` (Fakten und Fragen des Fußball-Quiz samt Englisch), `stats.js` (Einwohner und Flächen), `credits.js` (Bildnachweise)
 - `flags/`, `animals/`, `clubs/` Bilder als WebP, Dateiname = Kennung
-- `art/` 3D-Grafiken als WebP: `spiele/` (je Minispiel, Dateiname = Kennung), `figuren/` (Kennung und Stimmung normal, happy, sad), `symbole/`. Erzeugt mit Blender aus `art-src/`
+- `art/` 3D-Grafiken als WebP: `spiele/` (je Minispiel, Dateiname = Kennung), `figuren/` (je Figur die Ebenen `koerper`, `kopf-…` und `augen-…` für die Stimmungen normal, happy, sad; dazu ein kleines Standbild), `symbole/`. Erzeugt mit Blender aus `art-src/`
 - `js/opponents/ai.js` Computergegner, Werte in `SKILL`
 - `js/duel.js` Ablauf eines Duells
 - `js/core/` Zufall, Uhr, Wertung, Fortschritt, Speichern, Ton (ohne Oberfläche)
@@ -25,7 +25,7 @@ Ein neuer Verein braucht eine Zeile in `clubs.js` und ein Logo in `clubs/` (480 
 Beide Spiele gehören nicht zu älteren App-Fassungen. Online klappt ein Duell nur, wenn beide Seiten sie haben.
 
 ## 3D-Grafiken ändern
-`pip install bpy numpy scikit-image pillow`, dann in `art-src/`: `LAND=ne_50m_land.geojson python games.py ziel laender` (Küstenlinien: Natural Earth, gemeinfrei), `python cast.py ziel funke`, `python symbols.py ziel trophy` und danach `python pack.py ziel ../art/spiele 400` (Symbole 256). `SIZE` und `SPP` steuern Größe und Qualität. Alle Motive teilen sich Licht und Werkstoffe aus `studio.py`. Ein neues Minispiel braucht ein Bild in `art/spiele/`.
+`pip install bpy numpy scikit-image pillow`, dann in `art-src/`: `LAND=ne_50m_land.geojson python games.py ziel laender` (Küstenlinien: Natural Earth, gemeinfrei), `python figures.py ziel medium` (Gegner; die 18 Spielfiguren stehen in `cast.py`), `python symbols.py ziel trophy` und danach `python pack.py ziel ../art/figuren 400` (Symbole 256; schreibt bei Figuren auch `js/data/eyes.js`, dafür immer alle Figuren auf einmal packen). Die Spielbilder haben einen festen Rahmen und werden nur auf 400 verkleinert. Die Ebenen bewegt das CSS: Blinzeln, Blick, Kopf; `setMood` und `act` in `js/ui/art.js` zeigen Freude und Ärger. `SIZE` und `SPP` steuern Größe und Qualität. Alle Motive teilen sich Licht und Werkstoffe aus `studio.py`. Ein neues Minispiel braucht ein Bild in `art/spiele/`.
 
 ## Webseite und Online-Dienst einrichten
 1. **Vercel**: Repository importieren, Framework „Other“, kein Build-Befehl, Ausgabeordner leer lassen.

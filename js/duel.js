@@ -5,7 +5,7 @@ import { scoreMatch, decide } from './core/scoring.js';
 import { createTasks } from './games/tasks.js';
 import { gameById, diffById } from './games/catalog.js';
 import { VIEWS, preloadQuiz } from './games/views.js';
-import { avatar, gameArt, icon, preloadFigures, symbol } from './ui/art.js';
+import { act, avatar, gameArt, icon, preloadFigures, setMood, symbol } from './ui/art.js';
 import { play, buzz } from './core/audio.js';
 
 /**
@@ -84,6 +84,8 @@ export class Duel {
         const sum = s.me.points + s.opp.points; bar.style.transform = `scaleX(${sum ? 0.1 + 0.8 * s.me.points / sum : 0.5})`;
       },
       lastGain: () => gain,
+      // Figuren oben freuen oder ärgern sich; ohne Angabe wieder ruhig
+      react: (me, opp) => [['me', me], ['opp', opp]].forEach(([side, ok]) => { const f = this.el.querySelector(`.side.${side} .fig`); setMood(f, ok === undefined ? 'normal' : ok ? 'happy' : 'sad'); if (ok !== undefined) act(f, ok ? 'jump' : 'hit'); }),
       setRound: (i, n) => { self.mid.textContent = `${i + 1}/${n}`; if (self.game.mode === 'quiz' && !pips.children.length) pips.innerHTML = '<i></i>'.repeat(n); },
       pip: (i, w) => { if (pips.children[i]) pips.children[i].className = w ?? 'none'; },
     };
