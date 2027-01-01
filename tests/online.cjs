@@ -57,7 +57,7 @@ function realtime(ws, page) {
   const pair = async (A, B, game, diff) => { await host(A, game, diff); if (NET) await enter(B, await code(A)); else { await B.waitForSelector('[data-join]'); await B.tap('[data-join]'); } await Promise.all([A, B].map(p => p.waitForSelector('.duel'))); };
   // Beantwortet Quizfragen: right(i) entscheidet, ob richtig
   const answers = async (p, right, ms, n = 10) => { const seen = []; for (let i = 0; i < n; i++) {
-    await p.waitForFunction(i => document.querySelector('#mid-text')?.textContent.startsWith(i + 1 + '/') && document.querySelectorAll('.answers:not(.solved) .answer').length === 4, i, { timeout: 40000 });
+    await p.waitForFunction(i => document.querySelector('#mid-text')?.textContent.startsWith(i + 1 + '/') && document.querySelectorAll('.answers:not(.solved) .answer').length >= 2, i, { timeout: 40000 });
     seen.push((await p.locator('.answer span').allInnerTexts()).join('|')); await p.waitForTimeout(ms); await p.locator(`.answer[data-ok="${+right(i)}"]`).first().tap(); } return seen; };
   const memory = (p, failAt) => p.evaluate(failAt => new Promise(done => { let seq = [], last = null, mode = '', round = 0; const tap = e => { for (const t of ['pointerdown', 'pointerup', 'click']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, button: 0 })); };
     const t = setInterval(() => { const pads = document.querySelector('.pads'); if (!pads) { if (round) { clearInterval(t); done(); } return; }
@@ -70,7 +70,7 @@ function realtime(ws, page) {
   if (PART === 'sprachen') {
     const en = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, locale: 'en-US' });
     const { translate } = await import('../js/i18n.js');
-    for (const game of ['staedte', 'tiere']) {
+    for (const game of process.env.GAMES?.split(',') ?? ['staedte', 'tiere', 'fussball', 'vergleich']) {
       const A = await open('Mia'), B = await open('Tom', true, '', en); await pair(A, B, game);
       const [x, y] = await Promise.all([answers(A, i => i % 2 === 0, 700), answers(B, i => i % 3 !== 0, 1100)]);
       assert.deepEqual(x.map(s => s.split('|').map(o => translate('en', o)).join('|')), y); assert.notDeepEqual(x, y);

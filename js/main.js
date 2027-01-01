@@ -9,7 +9,7 @@ import { Lobby } from './online/lobby.js';
 import { cleanCode } from './online/net.js';
 import { ONLINE } from './config.js';
 import { FriendOpponent } from './online/friend.js';
-import { fmtMs, quizImage } from './games/views.js';
+import { fmtMs, recap } from './games/views.js';
 import { avatar, icon } from './ui/art.js';
 import { confetti, countUp } from './ui/fx.js';
 import { play, music, setAudio } from './core/audio.js';
@@ -121,7 +121,7 @@ const SCREENS = {
       ${'vibrate' in navigator ? sw('vibrate', tr('Vibration'), tr('Kurzes Brummen bei Treffern und Fehlern')) : ''}
       ${sw('adaptive', tr('Gegner passt sich an'), tr('Nach Siegen wird er etwas stärker, nach Niederlagen etwas schwächer'))}
       <claude-share hidden class="row share"><b>${tr('Spiel teilen')}</b></claude-share>
-      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.1. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
+      <button class="btn danger" data-act="reset">${tr('Spielstand löschen')}</button><button class="btn" data-act="credits">${tr('Bildnachweise')}</button><a class="btn" href="${page('impressum')}">${tr('Impressum')}</a><a class="btn" href="${page('datenschutz')}">${tr('Datenschutz und Cookies')}</a><a class="btn" href="${page('nutzung')}">${tr('Nutzungsregeln')}</a><p class="hint">Quick Duel 2.2. ${tr('Länder und Hauptstädte: Stand Dezember 2026, 193 UN-Mitglieder sowie Vatikanstadt und Palästina.')}</p></div></div>`;
   },
 };
 const TABS = {
@@ -159,7 +159,7 @@ function showResult(r) {
       <section class="gain"><div class="gain-head"><b>Level <span id="lv">${from.level}</span></b><b>+${num(xp)} XP</b></div><span class="bar"><i id="xpbar" style="width:${100 * from.into / from.need}%"></i></span>
         <ul>${p.gains.map(x => `<li><span>${x.label}</span><b>+${x.xp}</b></li>`).join('')}</ul></section>
       ${p.after > p.before ? `<section class="levelup"><h2>${tr`Level ${p.after} erreicht!`}</h2>${p.unlocked.map(u => `<div class="unlock"><span class="path-art">${rewardArt(u)}</span><span class="rname">${u.name}<small>${tr`${kindLabel(u)} freigeschaltet`}</small></span>${u.kind === 'star' ? '' : `<button class="btn small" data-wear="${u.kind}:${u.id}">${tr('Anlegen')}</button>`}</div>`).join('')}</section>` : ''}
-      ${quiz && r.missed.length ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul>${r.missed.map(t => `<li><img src="${quizImage(g.id, t.id)}" alt=""><span>${t.title ? `${tr(t.title)}: ` : ''}<b>${tr(t.answer)}</b></span></li>`).join('')}</ul></section>` : ''}
+      ${quiz && r.missed.length ? `<section class="gain missed"><h2>${tr('Zum Merken')}</h2><ul>${r.missed.map(t => recap(g.id, t)).map(m => `<li>${m.img ? `<img src="${m.img}" alt="">` : icon(g.icon)}<span>${m.lines ? m.lines.map(([n, v, ok]) => (ok ? `<b>${n}: ${v}</b>` : `${n}: ${v}`)).join('<br>') : `${m.title ? `${m.title} ` : ''}<b>${m.answer}</b>`}</span></li>`).join('')}</ul></section>` : ''}
     </div></div>
     <footer class="actions"><button class="btn red big" data-act="${r.online ? 'rematch' : 'again'}">${icon('bolt')}${!r.online && S.last.game === 'zufall' ? tr('NÄCHSTER ZUFALL') : tr('REVANCHE')}</button><div class="pairbtn"><button class="btn" data-go="${r.online ? 'online' : 'spielen'}">${tr('Anderes Duell')}</button><button class="btn" data-go="">${tr('Hauptmenü')}</button></div></footer></div>`;
   app.querySelectorAll('[data-count]').forEach(e => countUp(e, +e.dataset.count));
@@ -269,7 +269,7 @@ const ACTS = {
   },
   async credits() {
     const { CREDITS } = await import('./data/credits.js'), { ANIMALS } = await import('./data/animals.js');
-    modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('Schriften: Lilita One und Nunito (SIL Open Font License).')}</p>
+    modal(`<h2>${tr('Bildnachweise')}</h2><p>${tr('Die Tierfotos stammen von Flickr (über Open Images) und iNaturalist. Alle wurden verkleinert, viele zugeschnitten. Lizenzen:')} <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. ${tr('Die Flaggen sind gemeinfrei (Wikimedia Commons).')}</p>${gameById('vereine') ? `<p>${tr('Vereinslogos: Sammlung')} <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener">football-logos</a>. ${tr('Namen, Kürzel und Jahreszahlen wurden für das Quiz entfernt. Alle Logos sind Marken der jeweiligen Vereine. Quick Duel gehört zu keinem Verein und wird von keinem unterstützt.')}</p>` : ''}<p>${tr('„Mehr oder Weniger“: Einwohnerzahlen 2025 von der Weltbank (World Development Indicators, CC BY 4.0), Flächen aus dem CIA World Factbook (gemeinfrei).')}</p><p>${tr('Fußball-Quiz: Stand Dezember 2026. Vereins- und Spielernamen dienen nur als Quizinhalt, Quick Duel gehört zu keinem Verein oder Verband.')}</p><p>${tr('Schriften: Lilita One und Nunito (SIL Open Font License).')}</p>
       <button class="btn yellow" data-act="close">${tr('Schließen')}</button><ul class="credits">${ANIMALS.map(a => { const [who, lic, url] = CREDITS[a.id]; return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${tr(a.name)}</a>: ${esc(who)}, ${lic}</li>`; }).join('')}</ul>`);
   },
   reset() { modal(`<h2>${tr('Alles löschen?')}</h2><p>${tr('Level, Rekorde und Belohnungen sind dann endgültig weg.')}</p><button class="btn yellow" data-act="close">${tr('Behalten')}</button><button class="btn danger" data-act="reset2">${tr('Endgültig löschen')}</button>`); },

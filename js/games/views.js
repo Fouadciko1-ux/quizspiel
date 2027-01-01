@@ -5,6 +5,7 @@ import { play, buzz } from '../core/audio.js';
 import { onTap, floatText } from '../ui/fx.js';
 import { avatar, icon } from '../ui/art.js';
 import { quizPoints } from '../core/scoring.js';
+import { STATS_YEAR } from '../data/stats.js';
 
 export const fmtMs = ms => ms == null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
@@ -60,14 +61,32 @@ export async function memory(ctx) {
   }
 }
 
-/* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine ================= */
+/* ================= Quiz: Länder, Hauptstädte, Tiere, Vereine, Fußball, Vergleich ================= */
 const QUIZ = {
   laender: { dir: 'flags', ask: tr('Welches Land ist das?'), alt: tr('Flagge des gesuchten Landes') },
   staedte: { dir: 'flags', ask: tr('Wie heißt die Hauptstadt?'), alt: tr('Flagge des Landes') },
   tiere: { dir: 'animals', ask: tr('Welches Tier ist das?'), alt: tr('Foto des gesuchten Tieres') },
   vereine: { dir: 'clubs', ask: tr('Welcher Verein ist das?'), alt: tr('Logo des gesuchten Vereins') },
+  fussball: { text: true, ask: tr('Tippe auf die richtige Antwort') },
+  vergleich: { text: true, ask: tr('Tippe auf das richtige Land') },
 };
+const LEVELS = [tr('Leicht'), tr('Mittel'), tr('Schwer'), tr('Experte')];
+const flag = id => `flags/${id}.webp`;
 export const quizImage = (gameId, id) => `${QUIZ[gameId].dir}/${id}.webp`;
+
+/* ---------- Mehr oder Weniger: echte Werte anzeigen ---------- */
+const round = (n, digits) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const METRIC = {
+  pop: { topic: tr('Einwohner'), source: tr`Einwohnerzahlen ${STATS_YEAR}, Weltbank`, text: n => tr`${n >= 1e6 ? tr`${round(n / 1e6, n < 1e7 ? 2 : 1)} Mio.` : round(Math.round(n / 100) * 100, 0)} Einwohner (${STATS_YEAR})` },
+  area: { topic: tr('Fläche'), source: tr('Fläche mit Binnengewässern'), text: n => tr`${round(n, 0)} km²` },
+  density: { topic: tr('Einwohner pro km²'), source: tr`Einwohner pro km², Stand ${STATS_YEAR}`, text: n => tr`${round(n, n < 20 ? 1 : 0)} pro km²` },
+};
+const factOf = (task, k) => METRIC[task.by].text(task.values[k]);
+/** Zeile für „Zum Merken“ im Ergebnis: Bild und Text */
+export function recap(gameId, task) {
+  if (task.values) return { img: flag(task.flags[task.options.indexOf(task.answer)]), lines: task.options.map((o, k) => [tr(o), factOf(task, k), o === task.answer]) };
+  return { img: gameId === 'fussball' ? null : quizImage(gameId, task.id), title: task.title && tr(task.title) + (gameId === 'fussball' ? '' : ':'), answer: tr(task.answer) };
+}
 const LETTERS = 'ABCD';
 
 /** Lädt ein Bild vollständig, bevor die Zeit läuft. Liefert null, wenn es auch beim zweiten Versuch fehlt. */
@@ -80,7 +99,10 @@ function loadImage(src, tries = 2) {
   });
 }
 /** Startet das Laden aller Bilder eines Duells (schon während der Vorstellung). */
-export const preloadQuiz = (gameId, tasks) => tasks.map(t => loadImage(quizImage(gameId, t.id)));
+export const preloadQuiz = (gameId, tasks) => tasks.map(t =>
+  gameId === 'fussball' ? Promise.resolve(true) // nur Text
+  : t.flags ? Promise.all(t.flags.map(id => loadImage(flag(id)))).then(two => two.every(Boolean) && two)
+  : loadImage(quizImage(gameId, t.id)));
 
 export async function quiz(ctx) {
   const { stage, tasks, clock, opponent, oppName, oppId, gameId, images } = ctx, kind = QUIZ[gameId];
@@ -93,7 +115,7 @@ export async function quiz(ctx) {
     if (!stage.isConnected) return removeEventListener('keydown', onKey);
     if (e.repeat || clock.paused || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = '1234'.includes(e.key) ? +e.key - 1 : LETTERS.indexOf(e.key.toUpperCase());
-    if (k >= 0 && k < 4) choose(k);
+    if (k >= 0 && k < list.children.length) choose(k);
   };
   addEventListener('keydown', onKey);
 
@@ -106,11 +128,19 @@ export async function quiz(ctx) {
     if (!stage.isConnected) break;
     if (!img) { say(tr('Bild fehlt'), tr('Diese Frage zählt für niemanden.')); ctx.pip(i, 'none'); await clock.wait(1500); continue; }
     if (clock.paused) await clock.wait(0);
-    img.alt = kind.alt; img.draggable = false; pic.append(img);
-    say(task.title ? tr(task.title) : kind.ask, task.title ? kind.ask : '');
+    if (kind.text) {
+      pic.innerHTML = '<div class="q"><small></small><strong></strong></div>';
+      pic.querySelector('small').textContent = `${task.by ? METRIC[task.by].topic : tr(task.topic)} · ${LEVELS[task.level - 1]}`;
+      const q = pic.querySelector('strong'); q.textContent = tr(task.title); q.classList.toggle('long', q.textContent.length > 62);
+      say('', kind.ask);
+    } else {
+      img.alt = kind.alt; img.draggable = false; pic.append(img);
+      say(task.title ? tr(task.title) : kind.ask, task.title ? kind.ask : '');
+    }
     list.innerHTML = task.options.map((_, k) => `<button class="answer" data-k="${k}" data-ok="${+(k === good)}"><b>${LETTERS[k]}</b><span></span><i></i></button>`).join('');
     const buttons = [...list.children];
     buttons.forEach((b, k) => { b.children[1].textContent = tr(task.options[k]); onTap(b, () => choose(k)); });
+    if (task.flags) buttons.forEach((b, k) => { const f = img[k]; f.alt = ''; f.draggable = false; b.append(f); b.insertAdjacentHTML('beforeend', '<u class="fact"></u>'); });
     fuse.innerHTML = `<i style="animation-duration:${task.limit}ms"></i>`;
     state.textContent = tr`${oppName} überlegt …`;
 
@@ -135,12 +165,13 @@ export async function quiz(ctx) {
     fuse.replaceChildren(); list.classList.add('solved'); ctx.refresh(); ctx.pip(i, me.ok ? 'ok' : 'bad');
     buttons[good].classList.add('right'); buttons[good].children[2].innerHTML = icon('check');
     if (!me.ok && me.pick !== null) { buttons[me.pick].classList.add('wrong'); buttons[me.pick].children[2].innerHTML = icon('cross'); }
+    if (task.values) buttons.forEach((b, k) => { b.querySelector('.fact').textContent = factOf(task, k); });
     if (opp.pick !== null) buttons[opp.pick].insertAdjacentHTML('beforeend', `<em title="${oppName}">${avatar(oppId)}</em>`);
     state.textContent = opp.ok ? tr`${oppName}: richtig in ${fmtMs(opp.ms)}` : opp.pick === null ? tr`${oppName}: Zeit abgelaufen` : tr`${oppName}: falsch`;
-    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.note ? tr(task.note) : me.ok ? '' : `${task.title ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
+    say(me.ok ? tr('Richtig!') : me.pick === null ? tr('Zeit abgelaufen') : tr('Leider falsch'), task.values ? METRIC[task.by].source : task.note ? tr(task.note) : me.ok ? '' : `${task.title && !kind.text ? tr(task.title) + ': ' : ''}${tr(task.answer)}`);
     ask.dataset.r = me.ok ? 'ok' : 'bad';
     if (me.ok) { play('good', 3); floatText(stage, '+' + quizPoints(me)); buzz(20); } else { play('bad'); buzz([60, 40, 60]); }
-    await clock.wait(task.note ? 2900 : me.ok ? 1500 : 2100);
+    await clock.wait(task.note || task.values ? 2900 : me.ok ? 1500 : 2100);
     delete ask.dataset.r; list.classList.remove('solved');
   }
   removeEventListener('keydown', onKey);

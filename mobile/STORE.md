@@ -62,6 +62,17 @@ Bricht der iPhone-Bau mit „not acquired by Runner“ ab, hatte GitHub gerade k
 **Support-Adresse:** https://quizspiel-nine.vercel.app/impressum.html
 **Copyright:** Jahr und Name des Betreibers
 
+### Für das Update 1.1 (erst nach der Freigabe von 1.0)
+Version in `mobile/ios` und `mobile/android` auf 1.1.0 setzen, dann in beiden Beschreibungen ergänzen:
+
+> • Fußball-Quiz: über 2.000 Fragen zu Vereinen, Spielern, Transfers und Titeln
+> • Mehr oder Weniger: Welches Land hat mehr Einwohner, welches ist größer?
+
+> • Football Quiz: over 2,000 questions about clubs, players, transfers and trophies
+> • More or Less: which country has more people, which one is larger?
+
+Neu in dieser Version: „Zwei neue Minispiele: Fußball-Quiz und Mehr oder Weniger.“ / “Two new mini games: Football Quiz and More or Less.”
+
 ### Englisch
 Das Spiel gibt es auf Deutsch und Englisch. Die Sprache folgt dem Gerät und lässt sich in den Einstellungen umstellen.
 

@@ -2,7 +2,7 @@
 // Einzelne Teile (parallel startbar): PART=iphone:laender,memory  oder  PART=sonder  oder  PART=menue
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], LOCALE = process.env.LOCALE || 'de-DE', URL = process.env.URL || 'http://localhost:8080/';
-const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'memory'], errors = [];
+const GAMES = process.env.GAMES?.split(',') ?? ['laender', 'staedte', 'tiere', 'vereine', 'fussball', 'vergleich', 'memory'], errors = [];
 const ok = (c, m) => { if (!c) { errors.push(m); console.log('FEHLER', m); } };
 
 // Bot in der Seite: tippt echte Zeigerereignisse
@@ -21,7 +21,10 @@ const bot = (slip) => {
     const list = document.querySelector('.answers:not([data-locked]):not(.solved)'), right = list?.querySelector('[data-ok="1"]');
     if (right && !list.querySelector('[data-t]')) {
       right.dataset.t = 1; window.__n = (window.__n || 0) + 1;
-      const img = document.querySelector('.pic img'); if (!img || !img.naturalWidth || img.getBoundingClientRect().height < 70) window.__bad = 'Bild fehlt oder ist zu klein: ' + img?.getBoundingClientRect().height;
+      const q = document.querySelector('.q strong'), flags = list.querySelectorAll('img'), imgs = flags.length ? [...flags] : [document.querySelector('.pic img')], img = imgs[0];
+      if (q) { const a = q.getBoundingClientRect(), b = document.querySelector('.pic').getBoundingClientRect(); if (!q.textContent || a.top < b.top || a.bottom > b.bottom + 1) window.__bad = 'Frage passt nicht: ' + q.textContent; }
+      if (flags.length && (flags.length !== 2 || imgs.some(i => !i.naturalWidth || i.getBoundingClientRect().height < 40))) window.__bad = 'Flaggen fehlen oder zu klein: ' + imgs.map(i => i.getBoundingClientRect().height);
+      if (!q && !flags.length) if (!img || !img.naturalWidth || img.getBoundingClientRect().height < 70) window.__bad = 'Bild fehlt oder ist zu klein: ' + img?.getBoundingClientRect().height;
       const all = [...list.children]; if (all.some(b => b.getBoundingClientRect().bottom > innerHeight || b.getBoundingClientRect().height < 43 || b.scrollWidth > b.clientWidth + 1)) window.__bad = 'Antwortfeld zu klein oder abgeschnitten: ' + right.textContent;
       const el = slip && window.__n % 5 === 0 ? list.querySelector('[data-ok="0"]') : right;
       setTimeout(() => el.isConnected && tap(el), 900);
@@ -37,17 +40,18 @@ async function page(b, dev, extra = {}) {
 // Auf Englisch darf kein deutscher Text übrig sein
 const german = p => LOCALE === 'de-DE' ? null : p.evaluate(async () => { const { EN } = await import('/js/data/en.js'), hits = []; const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) { const s = w.currentNode.data.trim(), k = w.currentNode.parentElement; if (k.closest('script,.who,[data-lang]')) continue; if (/[„ß]|\b(der|die|das|und|ist|nicht|noch|von|mit|dein|Punkte)\b/.test(s) || (EN[s] && EN[s] !== s && !Object.values(EN).includes(s))) hits.push(s); } for (const e of document.querySelectorAll('[aria-label],[title],[alt],[placeholder]')) for (const a of ['aria-label', 'title', 'alt', 'placeholder']) { const s = e.getAttribute(a); if (s && EN[s] && EN[s] !== s) hits.push(s); } return hits.length ? hits.slice(0, 5).join(' / ') : null; });
 const noScroll = async (p, n) => { const g = await german(p); ok(!g, n + ': deutsch: ' + g); return ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.screen,.body,.duel,.stage')].every(e => e.scrollWidth <= e.clientWidth + 1)), n + ': zu breit'); };
+const tiles = async (p, n) => ok(await p.evaluate(() => [...document.querySelectorAll('.pick')].every(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight && b.lastElementChild.getBoundingClientRect().width <= b.clientWidth)), n + ': Kachel zu klein');
 const shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
 
 async function match(p, game, diff, tag, slip) {
   await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('.home');
   await p.click('[data-go=minispiele]'); await p.click(`[data-play=${game}]`); await p.click(`[data-diff=${diff}]`); await p.waitForTimeout(250);
-  await noScroll(p, tag + ' Einrichten'); await shot(p, `${tag}-${game}-setup`);
+  await noScroll(p, tag + ' Einrichten'); await tiles(p, tag); await shot(p, `${tag}-${game}-setup`);
   await p.click('[data-act=start]'); await p.waitForTimeout(1000); 
   await p.evaluate(bot, slip); const t0 = Date.now() + 1000 + 1950 + 420;
   await p.waitForSelector('.cover', { state: 'detached' }); await p.waitForTimeout(700);
   await noScroll(p, tag + ' ' + game); await shot(p, `${tag}-${game}`);
-  if (game !== 'memory') for (const [n, c] of [['richtig', 'ok'], ['falsch', 'bad']]) { if (n === 'falsch' && !slip) break; await p.waitForSelector(`.ask[data-r=${c}]`, { timeout: 40000 }); await p.waitForTimeout(350); await shot(p, `${tag}-${game}-${n}`); }
+  if (game !== 'memory') for (const [n, c] of [['richtig', 'ok'], ['falsch', 'bad']]) { if (n === 'falsch' && !slip) break; await p.waitForSelector(`.ask[data-r=${c}]`, { timeout: 40000 }); await p.waitForTimeout(350); ok(await p.evaluate(() => { const q = document.querySelector('.q strong'), a = document.querySelector('.ask'); return !q || q.getBoundingClientRect().bottom <= a.getBoundingClientRect().top + 3; }), `${tag} ${game}: Frage und Auflösung überlappen`); await shot(p, `${tag}-${game}-${n}`); }
   await p.waitForSelector('.result', { timeout: 70000 }); const secs = (Date.now() - t0) / 1000;
   await p.evaluate(() => cancelAnimationFrame(window.__bot)); ok(!await p.evaluate(() => window.__bad), await p.evaluate(() => window.__bad)); await p.waitForTimeout(1900);
   const r = await p.evaluate(() => [...document.querySelectorAll('h1,.duelist strong,.record,.compare')].map(e => e.innerText.replace(/\s+/g, ' ')).join(' | '));
@@ -79,6 +83,18 @@ async function match(p, game, diff, tag, slip) {
   await p.tap('[data-p=go]'); await p.waitForSelector('.ask[data-r=bad]', { timeout: 15000 }); ok(/Zeit abgelaufen|Time’s up/.test(await p.innerText('.ask')), 'Zeitlimit greift'); await p.waitForTimeout(300); await shot(p, 'klein-zeit');
   await p.waitForFunction(() => document.querySelector('#mid-text').textContent === '2/10'); await p.waitForSelector('.answer'); await p.keyboard.press('b'); ok(await p.locator('.answer').nth(1).evaluate(b => b.classList.contains('mine')), 'Taste B wählt Antwort B');
   await p.waitForSelector('.result', { timeout: 140000 }); ok(/Verloren|You lose/.test(await p.innerText('h1')), 'untätig = verloren'); await p.waitForTimeout(1900); await shot(p, 'klein-ergebnis');
+  }
+  // Jede Fußballfrage und jede Antwort muss ins Feld passen, auch auf dem kleinsten Gerät
+  if (!part || part === 'texte') for (const [tag, viewport] of [['hoch', { width: 320, height: 568 }], ['quer', { width: 667, height: 375 }]]) {
+    const p = await page(b, { viewport, hasTouch: true, isMobile: true }); await p.evaluate(() => { location.hash = 'spielen'; }); await p.tap('[data-pick=fussball]'); await noScroll(p, 'klein Einrichten ' + tag); await tiles(p, 'klein ' + tag); await shot(p, `klein-${tag}-setup`);
+    await p.tap('[data-act=start]'); await p.waitForSelector('.answer', { timeout: 15000 }); await p.tap('#btn-pause');
+    const bad = await p.evaluate(async () => {
+      const { FOOTBALL } = await import('/js/data/football.js'), { tr } = await import('/js/i18n.js'), q = document.querySelector('.q strong'), pic = document.querySelector('.pic'), box = document.querySelector('.answer'), label = box.children[1], hits = [], top = document.querySelector('.q small');
+      for (const f of FOOTBALL) { q.textContent = tr(f.title); q.classList.toggle('long', q.textContent.length > 62); if (q.offsetHeight + top.offsetHeight + 4 > pic.clientHeight || q.scrollWidth > pic.clientWidth) hits.push(q.textContent); }
+      for (const a of new Set(FOOTBALL.flatMap(f => [...f.answers, ...f.wrong]))) { label.textContent = tr(a); if (label.scrollHeight > box.clientHeight || label.scrollWidth > label.clientWidth + 1) hits.push(label.textContent); }
+      q.textContent = tr(FOOTBALL.reduce((a, f) => (tr(f.title).length > a.length ? tr(f.title) : a), '')); document.querySelector('.cover')?.remove(); return hits;
+    });
+    ok(!bad.length, `Text passt nicht (${tag}): ${bad.length} ${bad.slice(0, 6).join(' / ')}`); await shot(p, `klein-${tag}-laengste-frage`); await p.context().close();
   }
   // Bedenkzeit wählen, alte Spielstände mit der Stufe „Einfach“
   if (!part || part === 'zeit') {

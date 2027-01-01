@@ -94,6 +94,8 @@ const I = {
   star: '<path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="currentColor"/>',
   crest: '<path d="M12 1.500l9.500 3v8c0 5-4 8.300-9.500 10.500C6.500 20.800 2.500 17.500 2.500 12.500v-8z" fill="currentColor"/><path d="M12 6.500l4.300 3.100-1.600 5h-5.400l-1.600-5z" fill="none" stroke="var(--crest,#fff)" stroke-width="2" stroke-linejoin="round"/>',
   dice: '<path fill="currentColor" fill-rule="evenodd" d="M6 2h12a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4zm1.500 4a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600zM12 10.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600zm4.500 4.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z"/>',
+  ball: '<circle cx="12" cy="12" r="10.500" fill="currentColor"/><path d="M12 7.200l4.600 3.300-1.800 5.400H9.200l-1.800-5.400z" fill="var(--crest,#fff)"/><path d="M12 7.200V2M16.600 10.500l5-1.600M14.800 15.900l3 4.200M9.200 15.900l-3 4.200M7.400 10.500l-5-1.600" stroke="var(--crest,#fff)" stroke-width="1.800" stroke-linecap="round"/>',
+  scales: '<path d="M12 2.500v17M4 6.500l16-2" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><path d="M6.500 20h11" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/><path d="M5 7.500L1 15h8zM19 5.500L15 13h8z" fill="currentColor"/><path d="M1 15a4 4 0 0 0 8 0zM15 13a4 4 0 0 0 8 0z" fill="currentColor"/>',
   flag: '<path d="M5 2v20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M7 3h13l-3 5 3 5H7z" fill="currentColor"/>',
 };
 export const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${I[name]}</svg>`;

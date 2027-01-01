@@ -3,12 +3,15 @@
 // Er kennt weder den Punktestand noch die Eingaben des Spielers.
 import { createRng } from '../core/rng.js';
 
-// know: Wie wahrscheinlich kennt er ein bekanntes / mittleres / seltenes Motiv? Sonst rät er (1 zu 4).
+// know: Wie wahrscheinlich kennt er ein bekanntes / mittleres / seltenes Motiv? Sonst rät er (1 zu 4, bei zwei Antworten 1 zu 2).
 const SKILL = {
   medium: { spread: 0.14, tap: 520, forget: 0.05, know: [0.85, 0.63, 0.4], think: 3250 },
   hard: { spread: 0.11, tap: 400, forget: 0.026, know: [0.96, 0.8, 0.58], think: 2350 },
   extreme: { spread: 0.09, tap: 340, forget: 0.016, know: [0.98, 0.9, 0.76], think: 1850 },
 };
+
+// Textfragen muss man erst lesen, also braucht auch der Computer dort länger
+const READING = { fussball: 1.45, vergleich: 1.15 };
 
 /** adapt: −1 (Gegner sanfter) … +1 (Gegner stärker), aus den letzten Duellen des Spielers */
 export function planAi(gameId, diff, tasks, seed, adapt = 0) {
@@ -28,9 +31,9 @@ export function planAi(gameId, diff, tasks, seed, adapt = 0) {
 
   return tasks.map((task, i) => {
     const knows = rng.chance(Math.min(0.99, skill.know[task.tier - 1] + 0.08 * adapt));
-    const pick = knows ? task.options.indexOf(task.answer) : rng.int(0, 3);
+    const pick = knows ? task.options.indexOf(task.answer) : rng.int(0, task.options.length - 1);
     // Wer raten muss, überlegt länger
-    const ms = Math.max(900, Math.round(human(skill.think * (knows ? 1 : 1.35))));
+    const ms = Math.max(900, Math.round(human(skill.think * (READING[gameId] ?? 1) * (knows ? 1 : 1.35))));
     if (ms >= task.limit) return { i, ms: task.limit, ok: false, pick: null };
     return { i, ms, ok: task.options[pick] === task.answer, pick };
   });

@@ -67,7 +67,7 @@ small{font-size:13px}button,input{font:inherit;color:inherit}button{border:0;bac
 .ticks{display:flex;gap:6px}.ticks i{width:22px;height:22px;border-radius:7px;border:2px solid #fff8;display:grid;place-items:center}.ticks i.on{background:var(--sun);border-color:var(--sun);color:var(--ink)}.ticks .icon{width:15px;height:15px}
 
 /* Duell einrichten */
-.choose{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.choose .pick{grid-column:span 2}
+.choose{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px}.choose .pick{grid-column:span 3}.choose:not(:has(:nth-child(8))) .pick:nth-child(n+5){grid-column:span 4}
 .pick{display:grid;place-items:center;align-content:center;gap:5px;min-height:92px;padding:8px 3px;border:3px solid var(--ink);border-radius:20px;background:var(--paper);font-size:clamp(12px,3.7vw,14px);line-height:1.1;transition:transform .12s}.pick .icon{width:36px;height:36px;color:var(--g)}
 .pick[aria-pressed=true]{background:var(--g);color:#fff;transform:translateY(-3px);box-shadow:0 5px 0 var(--ink)}.pick[aria-pressed=true] .icon{color:#fff;--crest:var(--g)}.pick:active{transform:scale(.95)}
 .rule{margin-top:14px;padding:13px 15px;border-radius:18px;background:var(--soft);font-size:15px}.rule p+p{margin-top:5px;font-size:14px}
@@ -220,3 +220,25 @@ a.btn{text-decoration:none;color:inherit}
 @media(orientation:portrait) and (max-height:600px){.home .hero{min-height:84px}.home .legal{margin:-7px 0 -6px}}
 @media(orientation:landscape) and (max-height:620px){.home .legal{margin:-5px 0 -4px;font-size:12px}.home .legal a{padding:2px 8px}.home-side{padding-block:6px}.home .menu .btn{font-size:15px;gap:5px}}
 .langrow{gap:12px}.langrow .tabs{margin:0;flex:0 1 230px}
+
+/* Fußball-Quiz und Mehr oder Weniger: die Frage steht groß im Bildfeld */
+.q{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;padding:4px 6px;animation:pop .22s ease-out}.q small{background:var(--g);color:#fff;border-radius:99px;padding:4px 14px;font-size:14px;line-height:1.3}
+.q strong{font:400 clamp(23px,7vw,33px)/1.16 var(--show);text-wrap:balance;overflow-wrap:break-word}.q strong.long{font-size:clamp(20px,5.9vw,28px)}.ask b:empty{display:none}
+.missed li .icon{flex:none;color:#00796b}
+.quiz[data-game=vergleich]{grid-template:minmax(150px,.62fr) minmax(0,1fr) auto/minmax(0,1fr)}.quiz[data-game=vergleich] .prompt{grid-row:auto}
+.quiz[data-game=vergleich] .answers{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);align-content:stretch;min-height:0;gap:12px}
+.quiz[data-game=vergleich] .answer{flex-direction:column;justify-content:center;gap:10px;padding:12px 8px;text-align:center;font-size:clamp(17px,5vw,24px);min-height:0}
+.quiz[data-game=vergleich] .answer>img{order:-1;max-width:88%;max-height:42%;min-height:0;border:3px solid var(--ink);border-radius:10px;background:#fff;pointer-events:none}
+.quiz[data-game=vergleich] .answer>b{position:absolute;top:8px;left:8px;width:30px;height:30px;font-size:17px;border-radius:9px;z-index:1}.quiz[data-game=vergleich] .answer>span{flex:none;max-width:100%}
+.quiz[data-game=vergleich] .answer>i{position:absolute;top:8px;right:8px}.quiz[data-game=vergleich] .answer>em{position:absolute;bottom:8px;right:8px}
+.fact{text-decoration:none;font-size:clamp(14px,4vw,18px);line-height:1.25;min-height:2.5em;display:grid;align-content:start}
+@media(orientation:landscape){.quiz[data-game=vergleich]{grid-template:minmax(0,.5fr) minmax(0,1fr) auto/minmax(0,1fr)}.q strong{font-size:clamp(21px,3.2vw,34px)}.q strong.long{font-size:clamp(18px,2.6vw,28px)}}
+@media(orientation:landscape) and (max-height:620px){.q{gap:5px}.q small{padding:1px 12px;font-size:13px}.q strong{font-size:22px}.q strong.long{font-size:19px}.quiz[data-game=vergleich]{grid-template:minmax(0,.62fr) minmax(0,1fr) auto/minmax(0,1fr)}.quiz[data-game=vergleich] .ask{min-height:20px}.quiz[data-game=vergleich] .answer{gap:3px;padding:5px;font-size:17px}.quiz[data-game=vergleich] .answer>img{max-height:46%}.fact{min-height:1.25em;font-size:14px}}
+@media(max-height:640px){.quiz[data-game=vergleich]{grid-template-rows:minmax(118px,.6fr) minmax(0,1fr) auto}.q{gap:7px}}
+@media(orientation:landscape) and (max-height:640px){.quiz[data-game=vergleich]{grid-template-rows:minmax(0,.66fr) minmax(0,1fr) auto}}
+@media(orientation:portrait) and (max-height:640px){.q{gap:4px}.q small{padding:1px 12px;font-size:13px}.q strong{font-size:20px}.q strong.long{font-size:17px}}
+.choose .pick{font-size:clamp(11px,2.95vw,14px);padding-inline:2px}.pick span{max-width:100%;hyphens:auto;overflow-wrap:break-word}
+@media(orientation:landscape) and (max-height:640px){.quiz[data-game=vergleich] .ask{display:flex;justify-content:center;align-items:baseline;gap:10px;min-height:22px}}
+@media(orientation:landscape) and (max-height:640px){.quiz[data-game=vergleich]{grid-template-rows:minmax(84px,.7fr) minmax(0,1fr) auto}.quiz[data-game=vergleich] .prompt{padding:5px 8px 12px}.quiz[data-game=vergleich] .q{gap:2px;padding:0}.quiz[data-game=vergleich] .ask b{font-size:18px}.quiz[data-game=vergleich] .ask{min-height:20px;line-height:1.1}}
+@media(orientation:portrait) and (max-height:640px){.q{gap:2px}.q small{line-height:1.2}.q strong.long{font-size:16px}}
+@media(orientation:landscape) and (max-height:620px){.online .choose .pick{flex-direction:column;gap:2px;min-height:54px;padding:3px 2px}.online .choose .pick span{font-size:11.5px;line-height:1.05}}

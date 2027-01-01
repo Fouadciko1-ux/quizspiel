@@ -14,14 +14,15 @@ import { hashString } from '../core/rng.js';
 import { AVATARS } from '../core/progress.js';
 import { openRoom, newCode, cleanCode, configured } from './net.js';
 
-const AVOID_MAX = 40, JOIN_WAIT = 12000;
+// Die vier alten Quizspiele bleiben bei 40, sonst erzeugen ältere Apps andere Aufgaben
+const avoidMax = id => ({ fussball: 120, vergleich: 120 }[id] ?? 40), JOIN_WAIT = 12000;
 const isId = x => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x);
 export const cleanName = x => (typeof x === 'string' ? x : '').replace(/[^\p{L}\p{N} ._!?-]/gu, '').trim().slice(0, 14) || tr('Freund');
 export const cleanAvatar = x => (AVATARS.some(([id]) => id === x) ? x : AVATARS[0][0]);
 export function cleanSetup(s) {
   if (!s || !gameById(s.gameId) || !diffById(s.difficulty) || !Number.isInteger(s.seed) || s.seed < 0) return null;
   return { gameId: s.gameId, difficulty: s.difficulty, seed: s.seed, seconds: Math.min(SECONDS.max, Math.max(SECONDS.min, Math.round(s.seconds) || SECONDS.start)),
-    avoid: Array.isArray(s.avoid) ? s.avoid.filter(x => typeof x === 'string' && x.length < 40).slice(-AVOID_MAX) : [] };
+    avoid: Array.isArray(s.avoid) ? s.avoid.filter(x => typeof x === 'string' && x.length < 40).slice(-avoidMax(s.gameId)) : [] };
 }
 // App und Webseite können verschieden alt sein. Der Gastgeber schickt eine Prüfzahl seiner Aufgaben mit;
 // kommt beim Gast etwas anderes heraus, startet das Duell gar nicht erst.

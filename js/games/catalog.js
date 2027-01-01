@@ -12,6 +12,10 @@ export const ALL_GAMES = [
     rule: 'Sieh dir das Foto an und tippe auf den Namen des Tieres.', note: '10 Tiere, von bekannt bis exotisch. Je höher die Stufe, desto seltener die Tiere.', unit: 'Antwortzeit' },
   { id: 'vereine', mode: 'quiz', name: 'Vereine erraten', icon: 'crest', color: '#c2185b', short: 'Erkenne das Vereinslogo',
     rule: 'Sieh dir das Vereinslogo an und tippe auf den richtigen Verein.', note: '10 Logos aus der ganzen Welt, ohne Namen und Kürzel. Mittel: bekannte Vereine. Schwer: auch zweite Ligen. Extrem: Experten.', unit: 'Antwortzeit' },
+  { id: 'fussball', mode: 'quiz', name: 'Fußball-Quiz', icon: 'ball', color: '#00796b', short: 'Zeig dein Fußballwissen',
+    rule: 'Lies die Frage und tippe auf die richtige von vier Antworten.', note: '10 Fragen zu Vereinen, Nationalteams, Spielern, Transfers und Titeln, von leicht bis Experte. Schnelle richtige Antworten geben mehr Punkte.', unit: 'Antwortzeit' },
+  { id: 'vergleich', mode: 'quiz', name: 'Mehr oder Weniger', icon: 'scales', color: '#a65a00', short: 'Vergleiche zwei Länder',
+    rule: 'Zwei Länder, eine Frage: Tippe auf das richtige.', note: '10 Vergleiche zu Einwohnern, Fläche und Menschen pro km². Je höher die Stufe, desto knapper die Unterschiede.', unit: 'Antwortzeit' },
   { id: 'memory', mode: 'memory', name: 'Gedächtnis', icon: 'brain', color: '#8a35e0', short: 'Merke die Folge',
     rule: 'Merke dir, welche Farben aufleuchten. Tippe sie in derselben Reihenfolge an.', note: '4 Runden mit immer längeren Folgen. Schnelles Nachtippen gibt Extrapunkte.', unit: 'Zeit pro Feld' },
 ].map(texts);

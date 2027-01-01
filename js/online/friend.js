@@ -10,7 +10,7 @@ export function cleanEvent(raw, i, task, mode) {
     const len = task.seq.length, taps = int(raw.taps, 0, len); if (taps === null) return null;
     return { i, taps, done: taps === len, ms: Math.min(2500 + 1200 * len, Math.max(0, Math.round(raw.ms))) };
   }
-  const pick = raw.pick === null ? null : int(raw.pick, 0, 3); if (pick === null && raw.pick !== null) return null;
+  const pick = raw.pick === null ? null : int(raw.pick, 0, task.options.length - 1); if (pick === null && raw.pick !== null) return null;
   return { i, ms: Math.min(task.limit, Math.max(0, Math.round(raw.ms))), pick, ok: pick !== null && task.options[pick] === task.answer };
 }
 

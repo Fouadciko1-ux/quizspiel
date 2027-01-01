@@ -113,6 +113,8 @@ export const ACHIEVEMENTS = [
   ['stadt100', 'Stadtführer', 'Nenne 100 Hauptstädte', 100, s => solved(s, 'staedte'), 150],
   ['tier100', 'Tierfreund', 'Erkenne 100 Tiere', 100, s => solved(s, 'tiere'), 150],
   ['verein100', 'Fußballkenner', 'Erkenne 100 Vereine', 100, s => solved(s, 'vereine'), 150],
+  ['fuss100', 'Fußballprofessor', 'Beantworte 100 Fußballfragen richtig', 100, s => solved(s, 'fussball'), 150],
+  ['mehr100', 'Weltvermesser', 'Vergleiche 100 Länderpaare richtig', 100, s => solved(s, 'vergleich'), 150],
   ['quiz10', 'Volle Punktzahl', 'Beantworte 10 von 10 Quizfragen richtig', 10, s => Math.max(0, ...GAMES.filter(g => g.mode === 'quiz').map(g => s.perGame[g.id]?.most ?? 0)), 200],
   ['clean1', 'Fehlerfrei', 'Gewinne ohne einen Fehler', 1, s => s.flawless, 50],
   ['clean25', 'Perfektionist', 'Gewinne 25-mal ohne Fehler', 25, s => s.flawless, 300],
@@ -185,10 +187,11 @@ export function applyMatch(prev, r, now = new Date()) {
 }
 
 /** Merkt sich die zuletzt gezeigten Motive (älteste zuerst), damit sie sich nicht ständig wiederholen. */
-export const RECENT_MAX = 80;
+// Im Fußball-Quiz gibt es viel mehr Fragen als Flaggen oder Tiere, also merkt es sich auch mehr
+export const recentMax = id => ({ fussball: 400, vergleich: 200 }[id] ?? 80);
 export function remember(state, gameId, ids) {
   const old = (state.recent[gameId] ?? []).filter(id => !ids.includes(id));
-  state.recent[gameId] = [...old, ...ids].slice(-RECENT_MAX);
+  state.recent[gameId] = [...old, ...ids].slice(-recentMax(gameId));
 }
 
 /* ---------- Liga gegen Computerfiguren ---------- */

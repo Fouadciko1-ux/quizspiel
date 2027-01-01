@@ -5,6 +5,8 @@ import { SECONDS } from './catalog.js';
 import { COUNTRIES, SAME_FLAG, LOOKALIKE } from '../data/countries.js';
 import { ANIMALS, CONFUSABLE } from '../data/animals.js';
 import { CLUBS, SIMILAR } from '../data/clubs.js';
+import { FOOTBALL, TOPICS } from '../data/football.js';
+import { STATS } from '../data/stats.js';
 
 export const QUESTIONS = 10;
 
@@ -95,6 +97,58 @@ function vereine(rng, diff, avoid) {
   });
 }
 
-const MAKERS = { memory, laender, staedte, tiere, vereine };
+/* ---------- Fußball-Quiz ---------- */
+// level: leicht, mittel, schwer, Experte. Anteile wie bei den Vereinen.
+const pickLevel = (rng, mix) => { let x = rng.next(), level = 1; for (const share of mix) { if (x < share || level === mix.length) break; x -= share; level++; } return level; };
+function fussball(rng, diff, avoid) {
+  const seen = new Map(avoid.map((id, i) => [id, i])), groups = new Set(), topics = Object.keys(TOPICS), out = [];
+  // Jedes Thema kommt zweimal vor; zum selben Spieler, Endspiel oder Verein gibt es nur eine Frage
+  for (const topic of rng.shuffle([...topics, ...topics])) {
+    const level = pickLevel(rng, CLUB_MIX[diff]), open = FOOTBALL.filter(q => q.tier === level && !groups.has(q.group)), fresh = open.filter(q => !seen.has(q.id));
+    const mine = fresh.filter(q => q.topic === topic);
+    const q = mine.length ? rng.pick(mine) : fresh.length ? rng.pick(fresh) : open.sort((a, b) => seen.get(a.id) - seen.get(b.id))[0];
+    groups.add(q.group); out.push(q);
+  }
+  return out.sort((a, b) => a.tier - b.tier).map(q => {
+    const answer = rng.pick(q.answers);
+    return { ...question(rng, q, answer, rng.shuffle(q.wrong).slice(0, 3)), tier: Math.min(3, q.tier), level: q.tier, topic: TOPICS[q.topic], title: q.title };
+  });
+}
+
+/* ---------- Mehr oder Weniger ---------- */
+// Größe ÷ Größe je Level: 1 deutlich verschieden … 4 fast gleich
+const GAPS = [[2.5, 9], [1.5, 2.5], [1.2, 1.5], [1.05, 1.2]];
+const COMPARE = {
+  pop: ['Welches Land hat mehr Einwohner?', 'Welches Land hat weniger Einwohner?'],
+  area: ['Welches Land hat die größere Fläche?', 'Welches Land hat die kleinere Fläche?'],
+  density: ['Wo leben mehr Menschen pro km²?', 'Wo leben weniger Menschen pro km²?'],
+};
+/** Nur Paare, bei denen auch eine zweite Quelle zum selben Ergebnis kommt */
+export const clear = (a, b, by) => Math.max(a[by], b[by]) / Math.min(a[by], b[by]) >= Math.max(1.05, (1 + a.off[by]) * (1 + b.off[by]) * 1.02);
+function vergleich(rng, diff, avoid) {
+  const seen = new Set(avoid), used = new Set(), out = [];
+  const lately = new Set(avoid.slice(-20).flatMap(id => id.split('-').slice(1)));
+  const known = STATS.filter(c => diff !== 'medium' || c.tier <= 2);
+  for (const by of rng.shuffle(['pop', 'pop', 'pop', 'pop', 'pop', 'area', 'area', 'area', 'density', 'density'])) {
+    const level = pickLevel(rng, CLUB_MIX[diff]), [low, high] = GAPS[level - 1];
+    for (let strict = 2; ; strict--) { // strict 2: auch keine Länder aus den letzten zwei Duellen, 1: kein Paar doppelt, 0: egal
+      const free = c => !used.has(c.id) && (strict < 2 || !lately.has(c.id)), open = known.filter(free);
+      let pair;
+      for (const a of rng.shuffle(open)) {
+        const rivals = open.filter(b => { const r = Math.max(a[by], b[by]) / Math.min(a[by], b[by]); return b !== a && r >= low && r < high && clear(a, b, by) && (strict < 1 || !seen.has(pairId(by, a, b))); });
+        if (rivals.length) { pair = [a, rng.pick(rivals)]; break; }
+      }
+      if (!pair) continue;
+      const less = rng.int(0, 1), two = rng.shuffle(pair), [x, y] = two, right = (x[by] > y[by]) !== !!less ? x : y;
+      for (const c of two) used.add(c.id);
+      out.push({ id: pairId(by, x, y), tier: Math.min(3, level), level, answer: right.name, options: two.map(c => c.name), flags: two.map(c => c.id), by, values: two.map(c => c[by]), title: COMPARE[by][less] });
+      break;
+    }
+  }
+  return out.sort((a, b) => a.level - b.level);
+}
+const pairId = (by, a, b) => [by, ...[a.id, b.id].sort()].join('-');
+
+const MAKERS = { memory, laender, staedte, tiere, vereine, fussball, vergleich };
 /** avoid: Motive, die der Spieler zuletzt gesehen hat. Gehört zum Setup, damit ein zweites Gerät dieselben Aufgaben erhält. */
 export const createTasks = (gameId, diff, seed, avoid = [], seconds = SECONDS.start) => MAKERS[gameId](createRng(seed), diff, avoid).map(t => ({ ...t, limit: seconds * 1000 }));
